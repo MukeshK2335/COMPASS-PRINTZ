@@ -58,9 +58,19 @@ const Footer = () => {
               <div className="bg-secondary/10 p-2 rounded-lg"><Phone className="w-5 h-5 text-secondary" /></div>
               <span className="font-medium">+1 (555) 123-4567</span>
             </li>
-            <li className="flex items-center space-x-4">
+            <li className="flex items-center space-x-4 border-b border-white/5 pb-6">
               <div className="bg-secondary/10 p-2 rounded-lg"><Mail className="w-5 h-5 text-secondary" /></div>
               <span className="font-medium">support@compassprintz.com</span>
+            </li>
+            <li className="pt-2 space-y-4">
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">Trade Name</span>
+                <span className="text-sm font-bold text-white uppercase tracking-wider">COMPASS PRINTZ PVT LTD</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">GST Number</span>
+                <span className="text-sm font-bold text-secondary tracking-widest font-mono">27AAACR1234A1Z1</span>
+              </div>
             </li>
           </ul>
         </div>

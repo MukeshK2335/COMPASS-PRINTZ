@@ -1,131 +1,100 @@
-import { Mail, Phone, MapPin, Send, Instagram, Twitter, Facebook, Globe } from 'lucide-react';
+import { Send, CheckCircle, MessageSquare } from 'lucide-react';
+import { useState } from 'react';
 
 const Contact = () => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    alert('Thank you for contacting us! We will get back to you shortly.');
+    setIsSubmitting(true);
+    // Simulate API call
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setSubmitted(true);
+      setTimeout(() => setSubmitted(false), 5000);
+    }, 1500);
   };
 
   return (
-    <div className="pt-24 pb-20 bg-gray-50 min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-4xl mx-auto mb-20 space-y-6">
-          <div className="inline-block px-4 py-2 bg-primary/5 rounded-full">
-            <span className="text-primary font-black uppercase tracking-widest text-sm">Contact Support</span>
-          </div>
-          <h1 className="text-6xl font-black text-primary leading-tight tracking-tighter">Get in <span className="text-secondary">Touch</span></h1>
-          <p className="text-gray-500 text-xl font-medium">Have questions or special requests? We're here to help you with all your printing needs at COMPASS PRINTZ.</p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-          {/* Contact Info */}
-          <div className="lg:col-span-1 space-y-8">
-            <div className="card p-10 bg-primary text-white border-none shadow-2xl relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-secondary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-secondary/20 transition-colors duration-500" />
-              
-              <h2 className="text-3xl font-black mb-12 relative z-10 border-b border-white/10 pb-8">Information</h2>
-              
-              <div className="space-y-12 relative z-10">
-                <div className="flex items-start space-x-6 group/item">
-                  <div className="bg-secondary p-4 rounded-2xl group-hover/item:scale-110 transition-transform duration-300 shadow-lg shadow-secondary/20">
-                    <MapPin className="w-6 h-6 text-primary" />
-                  </div>
-                  <div>
-                    <h4 className="font-black text-secondary uppercase tracking-widest text-xs mb-3">Our Address</h4>
-                    <p className="text-gray-300 font-medium text-lg leading-relaxed">123 Printing Street, Tech Hub,<br />New York, NY 10001</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-6 group/item">
-                  <div className="bg-secondary p-4 rounded-2xl group-hover/item:scale-110 transition-transform duration-300 shadow-lg shadow-secondary/20">
-                    <Phone className="w-6 h-6 text-primary" />
-                  </div>
-                  <div>
-                    <h4 className="font-black text-secondary uppercase tracking-widest text-xs mb-3">Phone Number</h4>
-                    <p className="text-gray-300 font-medium text-lg leading-relaxed">+1 (555) 123-4567<br />Mon-Fri 9am to 6pm</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start space-x-6 group/item">
-                  <div className="bg-secondary p-4 rounded-2xl group-hover/item:scale-110 transition-transform duration-300 shadow-lg shadow-secondary/20">
-                    <Mail className="w-6 h-6 text-primary" />
-                  </div>
-                  <div>
-                    <h4 className="font-black text-secondary uppercase tracking-widest text-xs mb-3">Email Address</h4>
-                    <p className="text-gray-300 font-medium text-lg leading-relaxed">support@compassprintz.com<br />contact@compassprintz.com</p>
-                  </div>
-                </div>
+    <div className="pt-32 pb-20 bg-gray-50 min-h-screen">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-white rounded-[3rem] p-8 lg:p-12 border border-gray-200 shadow-2xl">
+          {submitted ? (
+            <div className="flex flex-col items-center justify-center py-20 text-center space-y-6">
+              <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4 border border-green-200">
+                <CheckCircle className="w-10 h-10 text-green-600" />
               </div>
-
-              <div className="pt-12 mt-12 border-t border-white/10 relative z-10">
-                <h4 className="font-black text-secondary uppercase tracking-widest text-xs mb-8">Follow Us</h4>
-                <div className="flex space-x-4">
-                  {[Instagram, Twitter, Facebook, Globe].map((Icon, i) => (
-                    <a key={i} href="#" className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center text-white hover:bg-secondary hover:text-primary transition-all duration-300">
-                      <Icon className="w-5 h-5" />
-                    </a>
-                  ))}
-                </div>
-              </div>
+              <h2 className="text-3xl font-black text-primary">Message Sent!</h2>
+              <p className="text-lg text-gray-600 font-medium max-w-md">
+                Thank you for reaching out. We'll get back to you shortly.
+              </p>
+              <button 
+                onClick={() => setSubmitted(false)}
+                className="btn-primary py-3 px-8 text-lg"
+              >
+                Send Another
+              </button>
             </div>
-          </div>
-
-          {/* Contact Form */}
-          <div className="lg:col-span-2">
-            <div className="card p-12 bg-white border border-gray-100 shadow-2xl relative overflow-hidden group">
-              <h2 className="text-3xl font-black text-primary mb-12">Send us a Message</h2>
-              <form onSubmit={handleSubmit} className="space-y-10 relative z-10">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                  <div className="space-y-4">
-                    <label className="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">Full Name</label>
+          ) : (
+            <>
+              <div className="text-center mb-12">
+                <div className="bg-secondary/20 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-secondary/20">
+                  <MessageSquare className="w-8 h-8 text-primary" />
+                </div>
+                <h1 className="text-4xl font-black text-primary mb-4 tracking-tight">Contact Us</h1>
+                <p className="text-gray-600 font-medium">Have a question? Drop us a message below.</p>
+              </div>
+              
+              <form onSubmit={handleSubmit} className="space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="space-y-3">
+                    <label className="text-xs font-black text-gray-700 uppercase tracking-widest ml-1">Full Name</label>
                     <input
                       required
                       type="text"
-                      className="w-full px-8 py-5 bg-gray-50 border-2 border-gray-50 rounded-2xl focus:border-primary focus:bg-white focus:outline-none transition-all duration-300 font-black text-primary placeholder:text-gray-300"
                       placeholder="Enter your name"
+                      className="w-full px-6 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-secondary focus:bg-white focus:outline-none transition-all duration-300 font-bold text-primary placeholder:text-gray-400 shadow-sm"
                     />
                   </div>
-                  <div className="space-y-4">
-                    <label className="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">Email Address</label>
+                  <div className="space-y-3">
+                    <label className="text-xs font-black text-gray-700 uppercase tracking-widest ml-1">Email Address</label>
                     <input
                       required
                       type="email"
-                      className="w-full px-8 py-5 bg-gray-50 border-2 border-gray-50 rounded-2xl focus:border-primary focus:bg-white focus:outline-none transition-all duration-300 font-black text-primary placeholder:text-gray-300"
-                      placeholder="Enter your email"
+                      placeholder="your@email.com"
+                      className="w-full px-6 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-secondary focus:bg-white focus:outline-none transition-all duration-300 font-bold text-primary placeholder:text-gray-400 shadow-sm"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-4">
-                  <label className="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">Subject</label>
-                  <input
-                    required
-                    type="text"
-                    className="w-full px-8 py-5 bg-gray-50 border-2 border-gray-50 rounded-2xl focus:border-primary focus:bg-white focus:outline-none transition-all duration-300 font-black text-primary placeholder:text-gray-300"
-                    placeholder="What's this about?"
-                  />
-                </div>
-
-                <div className="space-y-4">
-                  <label className="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">Message</label>
+                <div className="space-y-3">
+                  <label className="text-xs font-black text-gray-700 uppercase tracking-widest ml-1">Your Message</label>
                   <textarea
                     required
-                    rows="6"
-                    className="w-full px-8 py-5 bg-gray-50 border-2 border-gray-50 rounded-2xl focus:border-primary focus:bg-white focus:outline-none transition-all duration-300 font-black text-primary placeholder:text-gray-300 resize-none"
+                    rows="5"
                     placeholder="How can we help you?"
+                    className="w-full px-6 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-secondary focus:bg-white focus:outline-none transition-all duration-300 font-bold text-primary placeholder:text-gray-400 resize-none shadow-sm"
                   ></textarea>
                 </div>
 
                 <button
+                  disabled={isSubmitting}
                   type="submit"
-                  className="btn-primary w-full py-6 text-2xl shadow-2xl shadow-secondary/20 flex items-center justify-center space-x-4 group"
+                  className="w-full btn-primary py-5 text-xl flex items-center justify-center space-x-3 shadow-lg disabled:opacity-70 disabled:cursor-not-allowed group border-none"
                 >
-                  <span>Send Message</span>
-                  <Send className="w-6 h-6 transition-transform duration-300 group-hover:translate-x-2 group-hover:-translate-y-2" />
+                  {isSubmitting ? (
+                    <div className="w-6 h-6 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>Send Message</span>
+                      <Send className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                    </>
+                  )}
                 </button>
               </form>
-            </div>
-          </div>
+            </>
+          )}
         </div>
       </div>
     </div>

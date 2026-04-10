@@ -1,0 +1,71 @@
+import { IndianRupee, Calculator, Info } from 'lucide-react';
+
+const PriceCalculator = ({ paperSize, printType, copies, pages = 1 }) => {
+  const calculatePrice = () => {
+    const prices = {
+      A4: { BW: 2, Color: 10 },
+      A3: { BW: 5, Color: 20 },
+      A2: { BW: 10, Color: 40 },
+    };
+
+    const pricePerCopy = prices[paperSize][printType] * pages;
+    const total = pricePerCopy * copies;
+    return total;
+  };
+
+  const totalPrice = calculatePrice();
+
+  return (
+    <div className="bg-primary rounded-[2.5rem] p-10 border border-primary-light shadow-2xl relative overflow-hidden group">
+      <div className="absolute inset-0 bg-navy-gradient opacity-50 z-0" />
+      <div className="relative z-10">
+        <div className="flex items-center space-x-4 mb-10">
+          <div className="bg-secondary p-3 rounded-2xl shadow-lg shadow-secondary/20">
+            <Calculator className="w-8 h-8 text-primary" />
+          </div>
+          <h3 className="text-3xl font-black text-white tracking-tight">Price Summary</h3>
+        </div>
+
+        <div className="space-y-6 mb-10">
+          <div className="flex justify-between items-center">
+            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Paper Size ({paperSize})</span>
+            <span className="font-black text-white text-lg">
+              ₹{paperSize === 'A4' ? (printType === 'BW' ? 2 : 10) : paperSize === 'A3' ? (printType === 'BW' ? 5 : 20) : (printType === 'BW' ? 10 : 40)}
+            </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Print Type</span>
+            <span className="font-black text-white text-lg">
+              {printType === 'BW' ? 'Black & White' : 'Color'}
+            </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Pages per copy</span>
+            <span className="font-black text-white text-lg">{pages}</span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Number of copies</span>
+            <span className="font-black text-white text-lg">x {copies}</span>
+          </div>
+        </div>
+
+        <div className="border-t border-white/10 pt-8">
+          <div className="flex justify-between items-center">
+            <span className="text-xl font-black text-gray-400 uppercase tracking-[0.2em]">Total</span>
+            <div className="flex items-center space-x-2 text-4xl font-black text-secondary drop-shadow-[0_0_15px_rgba(255,184,0,0.3)]">
+              <IndianRupee className="w-8 h-8" />
+              <span>{totalPrice.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 flex items-start space-x-4 bg-white/5 p-5 rounded-2xl border border-white/5">
+          <Info className="w-6 h-6 flex-shrink-0 text-secondary" />
+          <p className="text-xs font-medium text-gray-400 leading-relaxed">Prices are inclusive of all taxes. Final price may vary based on page count and file complexity.</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default PriceCalculator;

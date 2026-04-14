@@ -1,25 +1,75 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import FileUpload from '../components/FileUpload';
 import PriceCalculator from '../components/PriceCalculator';
-import { ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText } from 'lucide-react';
+import { ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText, Loader2 } from 'lucide-react';
+import { db, storage } from '../firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const Print = () => {
+  const navigate = useNavigate();
   const [file, setFile] = useState(null);
   const [paperSize, setPaperSize] = useState('A4');
   const [printType, setPrintType] = useState('BW');
   const [copies, setCopies] = useState(1);
   const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(false);
 
-  const handleOrder = (e) => {
+  const calculatePrice = () => {
+    const prices = {
+      A4: { BW: 2, Color: 10 },
+      A3: { BW: 5, Color: 20 },
+      A2: { BW: 10, Color: 40 },
+    };
+
+    const pricePerCopy = prices[paperSize][printType] * pages;
+    const total = pricePerCopy * copies;
+    return total;
+  };
+
+  const handleOrder = async (e) => {
     e.preventDefault();
     if (!file) {
       alert('Please upload a file first!');
       return;
     }
-    // Simulate order placement
-    alert('Order placed successfully! Redirecting to orders page...');
-    window.location.href = '/orders';
+
+    setLoading(true);
+    try {
+      // 1. Upload file to Firebase Storage
+      const storageRef = ref(storage, `uploads/${Date.now()}_${file.name}`);
+      const snapshot = await uploadBytes(storageRef, file);
+      const downloadURL = await getDownloadURL(snapshot.ref);
+
+      // 2. Create order in Firestore
+      const orderData = {
+        orderId: `ORD-${Date.now().toString().slice(-6)}`,
+        fileName: file.name,
+        fileUrl: downloadURL,
+        fileSize: file.size,
+        fileType: file.type.split('/')[1]?.toUpperCase() || 'FILE',
+        paperSize,
+        printType,
+        copies,
+        pages,
+        totalPrice: calculatePrice(),
+        status: 'Pending',
+        progress: 0,
+        customer: 'Guest User', // You can update this when auth is implemented
+        createdAt: serverTimestamp(),
+      };
+
+      await addDoc(collection(db, 'orders'), orderData);
+
+      alert('Order placed successfully! Redirecting to orders page...');
+      navigate('/orders');
+    } catch (error) {
+      console.error("Error placing order: ", error);
+      alert('Failed to place order. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -160,10 +210,15 @@ const Print = () => {
               />
               <button
                 onClick={handleOrder}
-                className="btn-primary w-full py-6 text-2xl mt-8 shadow-[0_20px_50px_rgba(255,184,0,0.3)] flex items-center justify-center space-x-4 group"
+                disabled={loading}
+                className={`btn-primary w-full py-6 text-2xl mt-8 shadow-[0_20px_50px_rgba(255,184,0,0.3)] flex items-center justify-center space-x-4 group ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                <ShoppingBag className="w-8 h-8 transition-transform duration-300 group-hover:scale-110" />
-                <span>Place Order Now</span>
+                {loading ? (
+                  <Loader2 className="w-8 h-8 animate-spin" />
+                ) : (
+                  <ShoppingBag className="w-8 h-8 transition-transform duration-300 group-hover:scale-110" />
+                )}
+                <span>{loading ? 'Processing Order...' : 'Place Order Now'}</span>
               </button>
               <p className="text-center text-sm font-bold text-gray-400 mt-6 uppercase tracking-widest">
                 100% Satisfaction Guarantee

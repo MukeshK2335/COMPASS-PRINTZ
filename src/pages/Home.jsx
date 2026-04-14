@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Printer, FileText, CheckCircle, Clock, Zap, MapPin, Phone, Mail, Instagram, Twitter, Facebook, ArrowRight } from 'lucide-react';
+import printingMachine from '../assets/Printing Machine.png';
 
 const Home = () => {
   const services = [
@@ -21,7 +22,7 @@ const Home = () => {
       <section className="relative h-[90vh] flex items-center bg-primary overflow-hidden">
         <div className="absolute inset-0 bg-navy-gradient opacity-90 z-10" />
         <img
-          src="https://images.unsplash.com/photo-1562654501-a0ccc0fc3fb1?auto=format&fit=crop&q=80&w=1920"
+          src={printingMachine}
           className="absolute inset-0 w-full h-full object-cover"
           alt="Printing background"
         />
@@ -79,11 +80,10 @@ const Home = () => {
                 </div>
               </div>
             </div>
-            <div className="relative group">
-              <div className="absolute -inset-4 bg-secondary/20 rounded-3xl blur-2xl group-hover:bg-secondary/30 transition-colors duration-500" />
+            <div className="relative">
               <img
-                src="https://images.unsplash.com/photo-1512486133939-0c4fab135012?auto=format&fit=crop&q=80&w=800"
-                className="rounded-3xl shadow-2xl relative z-10 border-8 border-white group-hover:scale-[1.02] transition-transform duration-500"
+                src={printingMachine}
+                className="w-full h-auto object-contain"
                 alt="Printing machine"
               />
             </div>

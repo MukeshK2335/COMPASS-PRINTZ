@@ -1,15 +1,71 @@
-import { Link } from 'react-router-dom';
-import { Mail, Lock, User, UserPlus, ArrowRight, CheckCircle } from 'lucide-react';
-import logo from '../assets/COMPASS PRINTZ.png';
+import { Link, useNavigate } from 'react-router-dom';
+import { Mail, Lock, User, UserPlus, ArrowRight, CheckCircle, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { auth } from '../firebase';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile } from 'firebase/auth';
 
 const Signup = () => {
-  const handleSubmit = (e) => {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert('Account created successfully!');
+    setLoading(true);
+    setError('');
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(userCredential.user, {
+        displayName: name
+      });
+      navigate('/login');
+    } catch (err) {
+      console.error("Signup error:", err);
+      setError(getErrorMessage(err.code));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleGoogleSignup = () => {
-    alert('Redirecting to Google Sign-in...');
+  const handleGoogleSignup = async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      navigate('/login');
+    } catch (err) {
+      console.error("Google signup error:", err);
+      setError(getErrorMessage(err.code));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getErrorMessage = (code) => {
+    switch (code) {
+      case 'auth/email-already-in-use':
+        return 'An account with this email already exists.';
+      case 'auth/invalid-email':
+        return 'Please enter a valid email address.';
+      case 'auth/weak-password':
+        return 'Password is too weak. Please use a stronger password.';
+      case 'auth/popup-closed-by-user':
+        return 'Sign-in popup was closed. Please try again.';
+      default:
+        return 'Failed to create account. Please try again.';
+    }
   };
 
   return (
@@ -25,6 +81,12 @@ const Signup = () => {
         </div>
 
         <div className="card p-10 bg-primary-light/40 backdrop-blur-xl border border-primary-light/60 shadow-2xl relative overflow-hidden group">
+          {error && (
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-sm font-bold">
+              {error}
+            </div>
+          )}
+
           <div className="space-y-6 relative z-10">
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-3">
@@ -34,11 +96,14 @@ const Signup = () => {
                     <User className="w-5 h-5" />
                   </div>
                   <input
-                  required
-                  type="text"
-                  className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
-                  placeholder="John Doe"
-                />
+                    required
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
+                    placeholder="John Doe"
+                    disabled={loading}
+                  />
                 </div>
               </div>
 
@@ -49,26 +114,32 @@ const Signup = () => {
                     <Mail className="w-5 h-5" />
                   </div>
                   <input
-                  required
-                  type="email"
-                  className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
-                  placeholder="name@example.com"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <label className="text-xs font-black text-white uppercase tracking-widest ml-1">Password</label>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-secondary transition-colors">
-                  <Lock className="w-5 h-5" />
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
+                    placeholder="name@example.com"
+                    disabled={loading}
+                  />
                 </div>
-                <input
-                  required
-                  type="password"
-                  className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
-                  placeholder="••••••••"
-                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-xs font-black text-white uppercase tracking-widest ml-1">Password</label>
+                <div className="relative group">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-secondary transition-colors">
+                    <Lock className="w-5 h-5" />
+                  </div>
+                  <input
+                    required
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
+                    placeholder="Min. 6 characters"
+                    disabled={loading}
+                  />
                 </div>
               </div>
 
@@ -79,10 +150,15 @@ const Signup = () => {
 
               <button
                 type="submit"
-                className="btn-primary w-full py-4 text-xl shadow-2xl shadow-secondary/20 flex items-center justify-center space-x-3 group"
+                disabled={loading}
+                className={`btn-primary w-full py-4 text-xl shadow-2xl shadow-secondary/20 flex items-center justify-center space-x-3 group ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                <span>Create Account</span>
-                <UserPlus className="w-6 h-6 transition-transform duration-300 group-hover:scale-110" />
+                {loading ? (
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                ) : (
+                  <UserPlus className="w-6 h-6 transition-transform duration-300 group-hover:scale-110" />
+                )}
+                <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
               </button>
             </form>
 
@@ -93,10 +169,10 @@ const Signup = () => {
               <span className="relative px-4 bg-transparent text-[10px] font-black text-gray-500 uppercase tracking-[0.3em]">Or</span>
             </div>
 
-            {/* Google Signup Button */}
             <button
               onClick={handleGoogleSignup}
-              className="w-full py-4 px-6 bg-white hover:bg-gray-50 text-primary font-black rounded-2xl transition-all duration-300 flex items-center justify-center space-x-4 shadow-xl group/google"
+              disabled={loading}
+              className={`w-full py-4 px-6 bg-white hover:bg-gray-50 text-primary font-black rounded-2xl transition-all duration-300 flex items-center justify-center space-x-4 shadow-xl group/google ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               <svg className="w-6 h-6 group-hover:scale-110 transition-transform" viewBox="0 0 24 24">
                 <path

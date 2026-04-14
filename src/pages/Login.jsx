@@ -1,15 +1,67 @@
-import { Link } from 'react-router-dom';
-import { Mail, Lock, LogIn, ArrowRight } from 'lucide-react';
-import logo from '../assets/COMPASS PRINTZ.png';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Mail, Lock, LogIn, ArrowRight, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { auth } from '../firebase';
+import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 
-const Login = () => {
-  const handleSubmit = (e) => {
+const Login = ({ login }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from?.pathname || "/";
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert('Logged in successfully!');
+    setLoading(true);
+    setError('');
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      login();
+      navigate(from, { replace: true });
+    } catch (err) {
+      console.error("Login error:", err);
+      setError(getErrorMessage(err.code));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleGoogleLogin = () => {
-    alert('Redirecting to Google Sign-in...');
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      login();
+      navigate(from, { replace: true });
+    } catch (err) {
+      console.error("Google login error:", err);
+      setError(getErrorMessage(err.code));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getErrorMessage = (code) => {
+    switch (code) {
+      case 'auth/user-not-found':
+        return 'No account found with this email address.';
+      case 'auth/wrong-password':
+        return 'Incorrect password. Please try again.';
+      case 'auth/invalid-email':
+        return 'Please enter a valid email address.';
+      case 'auth/too-many-requests':
+        return 'Too many failed attempts. Please try again later.';
+      case 'auth/popup-closed-by-user':
+        return 'Sign-in popup was closed. Please try again.';
+      default:
+        return 'Failed to log in. Please check your credentials.';
+    }
   };
 
   return (
@@ -25,6 +77,12 @@ const Login = () => {
         </div>
 
         <div className="card p-10 bg-primary-light/40 backdrop-blur-xl border border-primary-light/60 shadow-2xl relative overflow-hidden group">
+          {error && (
+            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-sm font-bold">
+              {error}
+            </div>
+          )}
+
           <div className="space-y-6 relative z-10">
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-3">
@@ -36,8 +94,11 @@ const Login = () => {
                   <input
                     required
                     type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-12 pr-4 py-4 bg-primary-dark/50 border-2 border-primary-light rounded-2xl focus:border-secondary focus:bg-primary-dark/70 focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-500 shadow-inner"
                     placeholder="name@example.com"
+                    disabled={loading}
                   />
                 </div>
               </div>
@@ -45,7 +106,7 @@ const Login = () => {
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
                   <label className="text-xs font-black text-white uppercase tracking-widest ml-1">Password</label>
-                  <a href="#" className="text-xs font-bold text-secondary hover:text-secondary-dark transition-colors">Forgot Password?</a>
+                  <Link to="/forgot-password" className="text-xs font-bold text-secondary hover:text-secondary-dark transition-colors">Forgot Password?</Link>
                 </div>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-secondary transition-colors">
@@ -54,18 +115,26 @@ const Login = () => {
                   <input
                     required
                     type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                     className="w-full pl-12 pr-4 py-4 bg-primary-dark/50 border-2 border-primary-light rounded-2xl focus:border-secondary focus:bg-primary-dark/70 focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-500 shadow-inner"
                     placeholder="••••••••"
+                    disabled={loading}
                   />
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="btn-primary w-full py-4 text-xl shadow-2xl shadow-secondary/20 flex items-center justify-center space-x-3 group"
+                disabled={loading}
+                className={`btn-primary w-full py-4 text-xl shadow-2xl shadow-secondary/20 flex items-center justify-center space-x-3 group ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
-                <span>Log In Now</span>
-                <LogIn className="w-6 h-6 transition-transform duration-300 group-hover:translate-x-1" />
+                {loading ? (
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                ) : (
+                  <LogIn className="w-6 h-6 transition-transform duration-300 group-hover:translate-x-1" />
+                )}
+                <span>{loading ? 'Logging in...' : 'Log In Now'}</span>
               </button>
             </form>
 
@@ -76,10 +145,10 @@ const Login = () => {
               <span className="relative px-4 bg-transparent text-[10px] font-black text-gray-500 uppercase tracking-[0.3em]">Or</span>
             </div>
 
-            {/* Google Login Button */}
             <button
               onClick={handleGoogleLogin}
-              className="w-full py-4 px-6 bg-white hover:bg-gray-50 text-primary font-black rounded-2xl transition-all duration-300 flex items-center justify-center space-x-4 shadow-xl group/google"
+              disabled={loading}
+              className={`w-full py-4 px-6 bg-white hover:bg-gray-50 text-primary font-black rounded-2xl transition-all duration-300 flex items-center justify-center space-x-4 shadow-xl group/google ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
               <svg className="w-6 h-6 group-hover:scale-110 transition-transform" viewBox="0 0 24 24">
                 <path
@@ -105,7 +174,7 @@ const Login = () => {
 
           <div className="mt-6 pt-6 border-t border-white/10 text-center relative z-10">
             <p className="text-gray-400 font-medium text-sm">
-              Don't have an account?{' '}
+              Don&apos;t have an account?{' '}
               <Link to="/signup" className="text-secondary font-black hover:text-secondary-dark transition-colors inline-flex items-center space-x-1">
                 <span>Sign Up</span>
                 <ArrowRight className="w-4 h-4" />

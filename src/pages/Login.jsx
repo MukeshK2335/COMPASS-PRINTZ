@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { auth } from '../firebase';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 
-const Login = ({ login }) => {
+const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || "/";
@@ -20,7 +20,6 @@ const Login = ({ login }) => {
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      login();
       navigate(from, { replace: true });
     } catch (err) {
       console.error("Login error:", err);
@@ -37,7 +36,6 @@ const Login = ({ login }) => {
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
-      login();
       navigate(from, { replace: true });
     } catch (err) {
       console.error("Google login error:", err);

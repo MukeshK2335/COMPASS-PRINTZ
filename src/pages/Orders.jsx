@@ -1,34 +1,28 @@
-import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2 } from 'lucide-react';
+import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { db } from '../firebase';
-import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { auth } from '../firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { getUserOrders } from '../firebaseService';
 
 const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const ordersData = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        ordersData.push({
-          id: data.orderId || doc.id,
-          docId: doc.id,
-          ...data,
-          date: data.createdAt?.toDate().toLocaleDateString('en-US', {
-            month: 'long',
-            day: 'numeric',
-            year: 'numeric'
-          }) || 'Just now',
-        });
-      });
-      setOrders(ordersData);
-      setLoading(false);
-    }, (error) => {
-      console.error("Error fetching orders: ", error);
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        try {
+          const result = await getUserOrders(user.uid);
+          setOrders(result.orders);
+        } catch (err) {
+          console.error("Error fetching orders: ", err);
+          setError('Failed to load orders');
+        }
+      } else {
+        setOrders([]);
+      }
       setLoading(false);
     });
 
@@ -38,7 +32,7 @@ const Orders = () => {
   const stats = [
     { label: 'Active Orders', value: orders.filter(o => o.status !== 'Delivered').length.toString(), icon: Clock, color: 'text-amber-500', bg: 'bg-amber-500/10' },
     { label: 'Completed', value: orders.filter(o => o.status === 'Delivered').length.toString(), icon: CheckCircle, color: 'text-green-500', bg: 'bg-green-500/10' },
-    { label: 'Total Spent', value: `₹${orders.reduce((acc, curr) => acc + curr.totalPrice, 0).toLocaleString('en-IN')}`, icon: TrendingUp, color: 'text-secondary', bg: 'bg-secondary/10' },
+    { label: 'Total Spent', value: `₹${orders.reduce((acc, curr) => acc + curr.price, 0).toLocaleString('en-IN')}`, icon: TrendingUp, color: 'text-secondary', bg: 'bg-secondary/10' },
   ];
 
   const getStatusConfig = (status) => {
@@ -54,6 +48,14 @@ const Orders = () => {
       default:
         return { color: 'text-gray-500', bg: 'bg-gray-500/10', border: 'border-gray-500/20', icon: Clock, label: status };
     }
+  };
+
+  const formatDate = (date) => {
+    if (!date) return 'Just now';
+    if (date instanceof Date) {
+      return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+    return 'Just now';
   };
 
   return (
@@ -113,6 +115,16 @@ const Orders = () => {
               <Loader2 className="w-12 h-12 text-secondary animate-spin" />
               <p className="text-xl font-black text-primary animate-pulse">Loading your orders...</p>
             </div>
+          ) : error ? (
+            <div className="bg-white rounded-[2.5rem] p-20 border border-gray-100 shadow-xl text-center space-y-6">
+              <p className="text-2xl font-black text-red-500">{error}</p>
+              <button 
+                onClick={() => window.location.reload()} 
+                className="btn-primary inline-flex py-4 px-10 text-lg"
+              >
+                Try Again
+              </button>
+            </div>
           ) : orders.length === 0 ? (
             <div className="bg-white rounded-[2.5rem] p-20 border border-gray-100 shadow-xl text-center space-y-6">
               <div className="bg-gray-50 w-24 h-24 rounded-3xl flex items-center justify-center mx-auto">
@@ -142,11 +154,11 @@ const Orders = () => {
                       <div className="flex-grow space-y-8">
                         <div className="flex flex-wrap items-center gap-4">
                           <div className="bg-primary px-5 py-2 rounded-xl">
-                            <span className="text-sm font-black text-secondary uppercase tracking-[0.2em]">{order.id}</span>
+                            <span className="text-sm font-black text-secondary uppercase tracking-[0.2em]">{order.orderId}</span>
                           </div>
                           <div className="flex items-center space-x-2 text-gray-400 bg-gray-50 px-4 py-2 rounded-xl">
                             <Calendar className="w-4 h-4" />
-                            <span className="text-xs font-black uppercase tracking-widest">{order.date}</span>
+                            <span className="text-xs font-black uppercase tracking-widest">{formatDate(order.createdAt)}</span>
                           </div>
                           <div className={`${config.bg} ${config.color} ${config.border} border px-5 py-2 rounded-xl flex items-center space-x-2`}>
                             <StatusIcon className="w-4 h-4" />
@@ -157,14 +169,15 @@ const Orders = () => {
                         <div className="space-y-4">
                           <h3 className="text-3xl font-black text-primary group-hover:text-secondary transition-colors duration-300 flex items-center gap-4">
                             <ShoppingBag className="w-8 h-8 text-gray-200 group-hover:text-secondary/30 transition-colors" />
-                            {order.fileName}
+                            {order.fileName || 'Document'}
                           </h3>
                           
                           <div className="flex flex-wrap gap-8">
                             {[
                               { label: 'Paper Size', value: order.paperSize, icon: Package },
-                              { label: 'Print Type', value: order.printType, icon: Filter },
-                              { label: 'Quantity', value: `${order.copies} Copies`, icon: Plus }
+                              { label: 'Print Type', value: order.colorOrBW, icon: Filter },
+                              { label: 'Quantity', value: `${order.numberOfCopies} Copies`, icon: Plus },
+                              { label: 'Pages', value: `${order.numberOfPages} Pages`, icon: FileText }
                             ].map((spec, i) => (
                               <div key={i} className="flex flex-col space-y-1">
                                 <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{spec.label}</span>
@@ -181,12 +194,12 @@ const Orders = () => {
                           <div className="space-y-3 max-w-md pt-4">
                             <div className="flex justify-between items-center">
                               <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Printing Progress</span>
-                              <span className={`text-xs font-black ${config.color}`}>{order.progress}%</span>
+                              <span className={`text-xs font-black ${config.color}`}>{order.progress || 0}%</span>
                             </div>
                             <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                               <div 
                                 className={`h-full ${config.bg.replace('/10', '')} transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(0,0,0,0.1)]`} 
-                                style={{ width: `${order.progress}%` }}
+                                style={{ width: `${order.progress || 0}%` }}
                               />
                             </div>
                           </div>
@@ -199,19 +212,21 @@ const Orders = () => {
                           <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Order Total</p>
                           <div className="flex items-center justify-end text-4xl font-black text-primary">
                             <IndianRupee className="w-8 h-8 text-secondary" />
-                            <span>{order.totalPrice.toLocaleString('en-IN')}</span>
+                            <span>{order.price?.toLocaleString('en-IN') || 0}</span>
                           </div>
                         </div>
 
                         <div className="flex items-center space-x-4 w-full lg:w-auto pt-8 lg:pt-0">
-                          <a 
-                            href={order.fileUrl} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="flex-1 lg:flex-none p-5 bg-gray-50 text-gray-400 rounded-2xl hover:bg-primary hover:text-white transition-all duration-300 shadow-sm group/btn"
-                          >
-                            <Download className="w-6 h-6 group-hover/btn:scale-110 transition-transform" />
-                          </a>
+                          {order.fileURL && (
+                            <a 
+                              href={order.fileURL} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className="flex-1 lg:flex-none p-5 bg-gray-50 text-gray-400 rounded-2xl hover:bg-primary hover:text-white transition-all duration-300 shadow-sm group/btn"
+                            >
+                              <Download className="w-6 h-6 group-hover/btn:scale-110 transition-transform" />
+                            </a>
+                          )}
                           <button className="flex-[3] lg:flex-none px-8 py-5 bg-secondary/10 text-secondary rounded-2xl hover:bg-secondary hover:text-primary font-black transition-all duration-300 flex items-center justify-center space-x-3 shadow-sm group/btn">
                             <span>View Details</span>
                             <ArrowRight className="w-6 h-6 group-hover/btn:translate-x-2 transition-transform duration-300" />

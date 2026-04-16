@@ -15,50 +15,59 @@ import {
   Loader2
 } from 'lucide-react';
 import { db } from '../firebase';
-import { collection, query, orderBy, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { getAllOrders, updateOrderStatus } from '../firebaseService';
 
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await getAllOrders();
+      setOrders(result.orders);
+    } catch (err) {
+      console.error("Error fetching orders: ", err);
+      setError('Failed to load orders');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const ordersData = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        ordersData.push({
-          id: data.orderId || doc.id,
-          docId: doc.id,
-          ...data,
-          date: data.createdAt?.toDate().toLocaleDateString('en-US', {
-            month: 'long',
-            day: 'numeric',
-            year: 'numeric'
-          }) || 'Just now',
-        });
-      });
-      setOrders(ordersData);
-      setLoading(false);
-    }, (error) => {
-      console.error("Error fetching orders: ", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+    fetchOrders();
   }, []);
 
   const statusOptions = ['Pending', 'Printing', 'Ready', 'Delivered'];
 
-  const handleStatusChange = async (docId, newStatus) => {
+  const handleStatusChange = async (order) => {
+    const newStatus = order.status;
+    let progress = 0;
+    
+    switch (newStatus) {
+      case 'Pending':
+        progress = 0;
+        break;
+      case 'Printing':
+        progress = 50;
+        break;
+      case 'Ready':
+        progress = 90;
+        break;
+      case 'Delivered':
+        progress = 100;
+        break;
+      default:
+        progress = 0;
+    }
+
     try {
-      const orderRef = doc(db, 'orders', docId);
-      await updateDoc(orderRef, { 
-        status: newStatus,
-        progress: newStatus === 'Delivered' ? 100 : newStatus === 'Ready' ? 90 : newStatus === 'Printing' ? 50 : 0
-      });
-    } catch (error) {
-      console.error("Error updating status: ", error);
+      await updateOrderStatus(order.userId, order.docId, newStatus, progress);
+      await fetchOrders();
+    } catch (err) {
+      console.error("Error updating status: ", err);
       alert('Failed to update status');
     }
   };
@@ -73,6 +82,14 @@ const AdminOrders = () => {
     }
   };
 
+  const formatDate = (date) => {
+    if (!date) return 'Just now';
+    if (date instanceof Date) {
+      return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+    return 'Just now';
+  };
+
   return (
     <div className="space-y-12">
       {/* Page Header */}
@@ -82,9 +99,12 @@ const AdminOrders = () => {
           <p className="text-lg text-gray-500 font-medium tracking-tight">Manage all printing requests and track their status.</p>
         </div>
         <div className="flex flex-wrap gap-4">
-          <button className="flex items-center space-x-3 px-6 py-4 bg-white border border-gray-200 rounded-2xl font-black text-gray-600 hover:border-secondary hover:text-primary transition-all shadow-sm">
-            <Filter className="w-5 h-5" />
-            <span>Filter</span>
+          <button 
+            onClick={fetchOrders}
+            className="flex items-center space-x-3 px-6 py-4 bg-white border border-gray-200 rounded-2xl font-black text-gray-600 hover:border-secondary hover:text-primary transition-all shadow-sm"
+          >
+            <Loader2 className="w-5 h-5" />
+            <span>Refresh</span>
           </button>
           <button className="flex items-center space-x-3 px-6 py-4 bg-primary text-secondary rounded-2xl font-black transition-all shadow-lg shadow-primary/20 hover:bg-primary-light">
             <Download className="w-5 h-5" />
@@ -115,6 +135,16 @@ const AdminOrders = () => {
               <Loader2 className="w-12 h-12 text-secondary animate-spin" />
               <p className="text-xl font-black text-primary animate-pulse">Loading orders...</p>
             </div>
+          ) : error ? (
+            <div className="py-20 text-center">
+              <p className="text-2xl font-black text-red-500 mb-4">{error}</p>
+              <button 
+                onClick={fetchOrders} 
+                className="btn-primary inline-flex py-4 px-10 text-lg"
+              >
+                Try Again
+              </button>
+            </div>
           ) : orders.length === 0 ? (
             <div className="py-20 text-center">
               <p className="text-2xl font-black text-gray-300">No orders found</p>
@@ -140,22 +170,21 @@ const AdminOrders = () => {
               <tbody className="divide-y divide-gray-50">
                 {orders.map((order) => {
                   const config = getStatusConfig(order.status);
-                  const StatusIcon = config.icon;
 
                   return (
                     <tr key={order.docId} className="hover:bg-gray-50/50 transition-colors group">
                       <td className="px-8 py-8">
                         <div className="flex flex-col">
-                          <span className="text-sm font-black text-primary mb-1">{order.id}</span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{order.date}</span>
+                          <span className="text-sm font-black text-primary mb-1">{order.orderId}</span>
+                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{formatDate(order.createdAt)}</span>
                         </div>
                       </td>
                       <td className="px-8 py-8">
                         <div className="flex items-center space-x-4">
                           <div className="w-10 h-10 rounded-xl bg-primary text-secondary flex items-center justify-center font-black text-sm shadow-lg shadow-primary/10">
-                            {order.customer.split(' ').map(n => n[0]).join('')}
+                            {order.userName?.charAt(0).toUpperCase() || 'U'}
                           </div>
-                          <span className="text-sm font-bold text-gray-700">{order.customer}</span>
+                          <span className="text-sm font-bold text-gray-700">{order.userName || 'Unknown'}</span>
                         </div>
                       </td>
                       <td className="px-8 py-8 max-w-[200px]">
@@ -164,29 +193,29 @@ const AdminOrders = () => {
                             <FileText className="w-5 h-5 text-gray-400 group-hover/file:text-secondary" />
                           </div>
                           <a 
-                            href={order.fileUrl} 
+                            href={order.fileURL} 
                             target="_blank" 
                             rel="noopener noreferrer"
                             className="text-sm font-bold text-primary truncate group-hover:text-secondary transition-colors" 
                             title={order.fileName}
                           >
-                            {order.fileName}
+                            {order.fileName || 'Document'}
                           </a>
                         </div>
                       </td>
                       <td className="px-8 py-8">
                         <div className="flex flex-col items-center gap-1">
                           <span className="px-3 py-1 bg-gray-50 text-[10px] font-black text-gray-500 uppercase tracking-widest rounded-lg border border-gray-100">
-                            {order.paperSize} • {order.printType}
+                            {order.paperSize} • {order.colorOrBW}
                           </span>
-                          <span className="text-[10px] font-bold text-gray-400">{order.copies} Copies</span>
+                          <span className="text-[10px] font-bold text-gray-400">{order.numberOfCopies} Copies • {order.numberOfPages} Pages</span>
                         </div>
                       </td>
                       <td className="px-8 py-8">
                         <div className="flex justify-center">
                           <select 
                             value={order.status}
-                            onChange={(e) => handleStatusChange(order.docId, e.target.value)}
+                            onChange={() => handleStatusChange(order)}
                             className={`appearance-none px-4 py-2 pr-8 rounded-xl text-[10px] font-black uppercase tracking-widest border shadow-sm cursor-pointer focus:outline-none focus:ring-4 focus:ring-black/5 transition-all ${config.bg} ${config.color} ${config.border}`}
                             style={{
                               backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
@@ -202,7 +231,7 @@ const AdminOrders = () => {
                         </div>
                       </td>
                       <td className="px-8 py-8 text-right">
-                        <span className="text-lg font-black text-primary">₹{order.totalPrice.toLocaleString('en-IN')}</span>
+                        <span className="text-lg font-black text-primary">₹{order.price?.toLocaleString('en-IN') || 0}</span>
                       </td>
                       <td className="px-8 py-8 text-right">
                         <button className="p-3 text-gray-300 hover:text-primary transition-colors">

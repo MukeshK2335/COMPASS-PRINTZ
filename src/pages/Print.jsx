@@ -1,72 +1,74 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FileUpload from '../components/FileUpload';
 import PriceCalculator from '../components/PriceCalculator';
 import { ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText, Loader2 } from 'lucide-react';
-import { db, storage } from '../firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { auth } from '../firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { createOrder, validateOrderInput, calculatePrice } from '../firebaseService';
 
 const Print = () => {
   const navigate = useNavigate();
+  const [user, setUser] = useState(null);
   const [file, setFile] = useState(null);
   const [paperSize, setPaperSize] = useState('A4');
-  const [printType, setPrintType] = useState('BW');
+  const [printType, setPrintType] = useState('Black & White');
   const [copies, setCopies] = useState(1);
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const calculatePrice = () => {
-    const prices = {
-      A4: { BW: 2, Color: 10 },
-      A3: { BW: 5, Color: 20 },
-      A2: { BW: 10, Color: 40 },
-    };
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setUser(user);
+    });
+    return () => unsubscribe();
+  }, []);
 
-    const pricePerCopy = prices[paperSize][printType] * pages;
-    const total = pricePerCopy * copies;
-    return total;
-  };
+  const totalPrice = calculatePrice(paperSize, printType, pages, copies);
 
   const handleOrder = async (e) => {
     e.preventDefault();
+    setError('');
+
+    if (!user) {
+      setError('Please log in to place an order');
+      return;
+    }
+
     if (!file) {
-      alert('Please upload a file first!');
+      setError('Please upload a file first!');
+      return;
+    }
+
+    const orderData = {
+      uid: user.uid,
+      colorOrBW: printType,
+      paperSize,
+      numberOfPages: pages,
+      numberOfCopies: copies,
+      price: totalPrice,
+      file: file,
+      fileName: file.name
+    };
+
+    const validation = validateOrderInput(orderData);
+    if (!validation.isValid) {
+      setError(validation.errors.join(', '));
       return;
     }
 
     setLoading(true);
     try {
-      // 1. Upload file to Firebase Storage
-      const storageRef = ref(storage, `uploads/${Date.now()}_${file.name}`);
-      const snapshot = await uploadBytes(storageRef, file);
-      const downloadURL = await getDownloadURL(snapshot.ref);
-
-      // 2. Create order in Firestore
-      const orderData = {
-        orderId: `ORD-${Date.now().toString().slice(-6)}`,
-        fileName: file.name,
-        fileUrl: downloadURL,
-        fileSize: file.size,
-        fileType: file.type.split('/')[1]?.toUpperCase() || 'FILE',
-        paperSize,
-        printType,
-        copies,
-        pages,
-        totalPrice: calculatePrice(),
-        status: 'Pending',
-        progress: 0,
-        customer: 'Guest User', // You can update this when auth is implemented
-        createdAt: serverTimestamp(),
-      };
-
-      await addDoc(collection(db, 'orders'), orderData);
-
-      alert('Order placed successfully! Redirecting to orders page...');
-      navigate('/orders');
-    } catch (error) {
-      console.error("Error placing order: ", error);
-      alert('Failed to place order. Please try again.');
+      const result = await createOrder(orderData);
+      
+      if (result.success) {
+        alert(`Order placed successfully! Order ID: ${result.orderId}`);
+        navigate('/orders');
+      }
+    } catch (err) {
+      console.error("Error placing order: ", err);
+      setError(err.message || 'Failed to place order. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -82,6 +84,12 @@ const Print = () => {
           <span className="text-primary font-black uppercase tracking-widest">Print Service</span>
         </div>
 
+        {error && (
+          <div className="mb-8 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-600 font-bold text-center">
+            {error}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* Main Form */}
           <div className="lg:col-span-2 space-y-10">
@@ -91,6 +99,11 @@ const Print = () => {
                 <span>Upload your document</span>
               </h2>
               <FileUpload onFileSelect={setFile} />
+              {file && (
+                <p className="mt-4 text-sm font-bold text-green-600">
+                  ✓ File selected: {file.name}
+                </p>
+              )}
             </div>
 
             <div className="card p-10 bg-white border border-gray-100 shadow-xl">
@@ -132,7 +145,7 @@ const Print = () => {
                   </label>
                   <div className="grid grid-cols-2 gap-4">
                     {[
-                      { id: 'BW', label: 'B/W' },
+                      { id: 'Black & White', label: 'B/W' },
                       { id: 'Color', label: 'Color' },
                     ].map((type) => (
                       <button
@@ -184,7 +197,7 @@ const Print = () => {
                 <div className="space-y-5">
                   <label className="text-xs font-black text-gray-500 flex items-center space-x-2 uppercase tracking-[0.2em]">
                     <FileText className="w-4 h-4 text-secondary" />
-                    <span>Total Pages (Optional)</span>
+                    <span>Total Pages</span>
                   </label>
                   <input
                     type="number"
@@ -210,8 +223,8 @@ const Print = () => {
               />
               <button
                 onClick={handleOrder}
-                disabled={loading}
-                className={`btn-primary w-full py-6 text-2xl mt-8 shadow-[0_20px_50px_rgba(255,184,0,0.3)] flex items-center justify-center space-x-4 group ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
+                disabled={loading || !user}
+                className={`btn-primary w-full py-6 text-2xl mt-8 shadow-[0_20px_50px_rgba(255,184,0,0.3)] flex items-center justify-center space-x-4 group ${loading || !user ? 'opacity-70 cursor-not-allowed' : ''}`}
               >
                 {loading ? (
                   <Loader2 className="w-8 h-8 animate-spin" />
@@ -220,6 +233,11 @@ const Print = () => {
                 )}
                 <span>{loading ? 'Processing Order...' : 'Place Order Now'}</span>
               </button>
+              {!user && (
+                <p className="text-center text-sm font-bold text-red-500 mt-4">
+                  Please log in to place an order
+                </p>
+              )}
               <p className="text-center text-sm font-bold text-gray-400 mt-6 uppercase tracking-widest">
                 100% Satisfaction Guarantee
               </p>

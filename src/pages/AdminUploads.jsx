@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { 
   UploadCloud, 
   Search, 
-  Filter, 
   Download, 
   Eye, 
   MoreVertical,
@@ -14,40 +13,26 @@ import {
   HardDrive,
   Loader2
 } from 'lucide-react';
-import { db } from '../firebase';
-import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { getAllOrders } from '../firebaseService';
 
 const AdminUploads = () => {
   const [uploads, setUploads] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const uploadsData = [];
-      querySnapshot.forEach((doc) => {
-        const data = doc.data();
-        uploadsData.push({
-          id: data.orderId || doc.id,
-          docId: doc.id,
-          ...data,
-          date: data.createdAt?.toDate().toLocaleDateString('en-US', {
-            month: 'long',
-            day: 'numeric',
-            year: 'numeric'
-          }) || 'Just now',
-          size: data.fileSize ? `${(data.fileSize / (1024 * 1024)).toFixed(2)} MB` : 'Unknown',
-          type: data.fileType || 'FILE',
-        });
-      });
-      setUploads(uploadsData);
-      setLoading(false);
-    }, (error) => {
+  const fetchUploads = async () => {
+    setLoading(true);
+    try {
+      const result = await getAllOrders();
+      setUploads(result.orders);
+    } catch (error) {
       console.error("Error fetching uploads: ", error);
+    } finally {
       setLoading(false);
-    });
+    }
+  };
 
-    return () => unsubscribe();
+  useEffect(() => {
+    fetchUploads();
   }, []);
 
   const getStatusConfig = (status) => {
@@ -59,6 +44,23 @@ const AdminUploads = () => {
       default: return { color: 'text-gray-500', bg: 'bg-gray-500/10', border: 'border-gray-500/20', icon: Clock };
     }
   };
+
+  const formatDate = (date) => {
+    if (!date) return 'Just now';
+    if (date instanceof Date) {
+      return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+    return 'Just now';
+  };
+
+  const getFileSize = (size) => {
+    if (!size) return 'Unknown';
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(2)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const totalStorage = uploads.reduce((acc, curr) => acc + (curr.fileSize || 0), 0);
 
   return (
     <div className="space-y-12">
@@ -73,9 +75,16 @@ const AdminUploads = () => {
             <HardDrive className="w-5 h-5 text-gray-400" />
             <span className="font-black text-primary text-sm uppercase tracking-widest border-r border-gray-100 pr-4">Total Storage</span>
             <span className="font-black text-secondary text-sm px-2">
-              {(uploads.reduce((acc, curr) => acc + (curr.fileSize || 0), 0) / (1024 * 1024)).toFixed(2)} MB
+              {getFileSize(totalStorage)}
             </span>
           </div>
+          <button 
+            onClick={fetchUploads}
+            className="flex items-center space-x-3 px-6 py-4 bg-white border border-gray-200 rounded-2xl font-black text-gray-600 hover:border-secondary hover:text-primary transition-all shadow-sm"
+          >
+            <Loader2 className="w-5 h-5" />
+            <span>Refresh</span>
+          </button>
         </div>
       </div>
 
@@ -118,14 +127,15 @@ const AdminUploads = () => {
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">Uploader</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Type</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Size</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Status</th>
+                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Order Status</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {uploads.map((file) => {
-                  const config = getStatusConfig(file.status === 'Ready' ? 'Approved' : file.status === 'Pending' ? 'In Review' : file.status);
+                  const config = getStatusConfig(file.status);
                   const StatusIcon = config.icon;
+                  const fileExtension = file.fileName?.split('.').pop()?.toUpperCase() || 'FILE';
 
                   return (
                     <tr key={file.docId} className="hover:bg-gray-50/50 transition-colors group">
@@ -136,27 +146,27 @@ const AdminUploads = () => {
                           </div>
                           <div className="flex flex-col min-w-0">
                             <span className="text-sm font-black text-primary truncate group-hover:text-secondary transition-colors" title={file.fileName}>
-                              {file.fileName}
+                              {file.fileName || 'Document'}
                             </span>
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{file.id}</span>
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{file.orderId}</span>
                           </div>
                         </div>
                       </td>
                       <td className="px-8 py-8">
                         <div className="flex flex-col">
-                          <span className="text-sm font-bold text-gray-700">{file.customer}</span>
-                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{file.date}</span>
+                          <span className="text-sm font-bold text-gray-700">{file.userName || 'Unknown'}</span>
+                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{formatDate(file.createdAt)}</span>
                         </div>
                       </td>
                       <td className="px-8 py-8">
                         <div className="flex justify-center">
                           <span className="px-3 py-1 bg-primary text-secondary text-[10px] font-black uppercase tracking-widest rounded-lg border border-primary-light">
-                            {file.type}
+                            {fileExtension}
                           </span>
                         </div>
                       </td>
                       <td className="px-8 py-8 text-center">
-                        <span className="text-sm font-black text-gray-500 tracking-wider">{file.size}</span>
+                        <span className="text-sm font-black text-gray-500 tracking-wider">{getFileSize(file.fileSize)}</span>
                       </td>
                       <td className="px-8 py-8">
                         <div className="flex justify-center">
@@ -168,21 +178,25 @@ const AdminUploads = () => {
                       </td>
                       <td className="px-8 py-8 text-right">
                         <div className="flex items-center justify-end space-x-3">
-                          <a 
-                            href={file.fileUrl} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="p-3 bg-gray-50 text-gray-400 rounded-xl hover:bg-secondary hover:text-primary transition-all duration-300 shadow-sm"
-                          >
-                            <Eye className="w-5 h-5" />
-                          </a>
-                          <a 
-                            href={file.fileUrl} 
-                            download={file.fileName}
-                            className="p-3 bg-gray-50 text-gray-400 rounded-xl hover:bg-primary hover:text-white transition-all duration-300 shadow-sm"
-                          >
-                            <Download className="w-5 h-5" />
-                          </a>
+                          {file.fileURL && (
+                            <>
+                              <a 
+                                href={file.fileURL} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="p-3 bg-gray-50 text-gray-400 rounded-xl hover:bg-secondary hover:text-primary transition-all duration-300 shadow-sm"
+                              >
+                                <Eye className="w-5 h-5" />
+                              </a>
+                              <a 
+                                href={file.fileURL} 
+                                download={file.fileName}
+                                className="p-3 bg-gray-50 text-gray-400 rounded-xl hover:bg-primary hover:text-white transition-all duration-300 shadow-sm"
+                              >
+                                <Download className="w-5 h-5" />
+                              </a>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

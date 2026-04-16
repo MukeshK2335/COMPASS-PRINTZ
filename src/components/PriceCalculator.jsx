@@ -3,12 +3,12 @@ import { IndianRupee, Calculator, Info } from 'lucide-react';
 const PriceCalculator = ({ paperSize, printType, copies, pages = 1 }) => {
   const calculatePrice = () => {
     const prices = {
-      A4: { BW: 2, Color: 10 },
-      A3: { BW: 5, Color: 20 },
-      A2: { BW: 10, Color: 40 },
+      A4: { 'Black & White': 2, Color: 10 },
+      A3: { 'Black & White': 5, Color: 20 },
+      A2: { 'Black & White': 10, Color: 40 },
     };
 
-    const pricePerCopy = prices[paperSize][printType] * pages;
+    const pricePerCopy = (prices[paperSize]?.[printType] || 0) * pages;
     const total = pricePerCopy * copies;
     return total;
   };
@@ -30,13 +30,13 @@ const PriceCalculator = ({ paperSize, printType, copies, pages = 1 }) => {
           <div className="flex justify-between items-center">
             <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Paper Size ({paperSize})</span>
             <span className="font-black text-white text-lg">
-              ₹{paperSize === 'A4' ? (printType === 'BW' ? 2 : 10) : paperSize === 'A3' ? (printType === 'BW' ? 5 : 20) : (printType === 'BW' ? 10 : 40)}
+              ₹{paperSize === 'A4' ? (printType === 'Black & White' ? 2 : 10) : paperSize === 'A3' ? (printType === 'Black & White' ? 5 : 20) : (printType === 'Black & White' ? 10 : 40)}
             </span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Print Type</span>
             <span className="font-black text-white text-lg">
-              {printType === 'BW' ? 'Black & White' : 'Color'}
+              {printType === 'Black & White' ? 'Black & White' : 'Color'}
             </span>
           </div>
           <div className="flex justify-between items-center">

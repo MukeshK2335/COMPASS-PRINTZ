@@ -1,12 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FileUpload from '../components/FileUpload';
 import PriceCalculator from '../components/PriceCalculator';
-import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText, Loader2, MapPin, Phone } from 'lucide-react';
+import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText, Loader2, MapPin, Phone, Sparkles } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { createOrder, validateOrderInput, calculatePrice, addToCart } from '../firebaseService';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
 const Print = () => {
   const navigate = useNavigate();
@@ -21,12 +25,59 @@ const Print = () => {
   const [loading, setLoading] = useState(false);
   const [addingToCart, setAddingToCart] = useState(false);
   const [error, setError] = useState('');
+  const [detectingPages, setDetectingPages] = useState(false);
+  const [autoDetectedPages, setAutoDetectedPages] = useState(null);
+
+  const detectPageCount = useCallback(async (file) => {
+    if (!file) {
+      setAutoDetectedPages(null);
+      return;
+    }
+
+    const fileType = file.type;
+    const fileName = file.name.toLowerCase();
+
+    if (fileName.endsWith('.pdf') || fileType === 'application/pdf') {
+      setDetectingPages(true);
+      setAutoDetectedPages(null);
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({
+          data: arrayBuffer,
+          useSystemFonts: true,
+          disableFontFace: true
+        }).promise;
+        const detected = pdf.numPages;
+        setPages(detected);
+        setAutoDetectedPages(detected);
+      } catch (err) {
+        console.error("Failed to detect PDF pages:", err);
+        setAutoDetectedPages(null);
+      } finally {
+        setDetectingPages(false);
+      }
+    } else if (
+      fileName.endsWith('.png') ||
+      fileName.endsWith('.jpg') ||
+      fileName.endsWith('.jpeg') ||
+      fileType.startsWith('image/')
+    ) {
+      setPages(1);
+      setAutoDetectedPages(1);
+    } else {
+      setAutoDetectedPages(null);
+    }
+  }, []);
+
+  const handleFileSelect = useCallback((newFile) => {
+    setFile(newFile);
+    detectPageCount(newFile);
+  }, [detectPageCount]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
       if (user) {
-        // Fetch user details to pre-fill address and phone
         try {
           const userDoc = await getDoc(doc(db, 'users', user.uid));
           if (userDoc.exists()) {
@@ -72,8 +123,9 @@ const Print = () => {
     try {
       await addToCart(cartItem);
       alert('Item added to cart successfully!');
-      // Reset file selection after adding to cart
       setFile(null);
+      setAutoDetectedPages(null);
+      setPages(1);
     } catch (err) {
       console.error("Error adding to cart: ", err);
       setError(err.message || 'Failed to add item to cart. Please try again.');
@@ -165,11 +217,25 @@ const Print = () => {
                 <div className="bg-secondary/10 p-3 rounded-2xl"><Layout className="w-8 h-8 text-secondary" /></div>
                 <span>Upload your document</span>
               </h2>
-              <FileUpload onFileSelect={setFile} />
+              <FileUpload onFileSelect={handleFileSelect} />
               {file && (
-                <p className="mt-4 text-sm font-bold text-green-600">
-                  ✓ File selected: {file.name}
-                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <p className="text-sm font-bold text-green-600 flex items-center gap-2">
+                    ✓ File selected: {file.name}
+                  </p>
+                  {detectingPages && (
+                    <span className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/10 text-blue-600 rounded-full text-xs font-black uppercase tracking-wider">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Detecting pages...
+                    </span>
+                  )}
+                  {!detectingPages && autoDetectedPages !== null && (
+                    <span className="inline-flex items-center gap-2 px-3 py-1 bg-secondary/10 text-secondary rounded-full text-xs font-black uppercase tracking-wider border border-secondary/20">
+                      <Sparkles className="w-3 h-3" />
+                      Auto-detected {autoDetectedPages} page{autoDetectedPages !== 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 
@@ -262,18 +328,44 @@ const Print = () => {
 
                 {/* Pages */}
                 <div className="space-y-5">
-                  <label className="text-xs font-black text-gray-500 flex items-center space-x-2 uppercase tracking-[0.2em]">
-                    <FileText className="w-4 h-4 text-secondary" />
-                    <span>Total Pages</span>
+                  <label className="text-xs font-black text-gray-500 flex items-center justify-between uppercase tracking-[0.2em]">
+                    <span className="flex items-center space-x-2">
+                      <FileText className="w-4 h-4 text-secondary" />
+                      <span>Total Pages</span>
+                    </span>
+                    {detectingPages && (
+                      <span className="flex items-center gap-1 text-blue-600 font-black">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Detecting
+                      </span>
+                    )}
+                    {!detectingPages && autoDetectedPages !== null && (
+                      <span className="flex items-center gap-1 text-secondary font-black">
+                        <Sparkles className="w-3 h-3" />
+                        Auto
+                      </span>
+                    )}
                   </label>
                   <input
                     type="number"
                     min="1"
                     value={pages}
-                    onChange={(e) => setPages(parseInt(e.target.value) || 1)}
+                    onChange={(e) => {
+                      setPages(parseInt(e.target.value) || 1);
+                      setAutoDetectedPages(null);
+                    }}
                     placeholder="Enter total pages"
-                    className="w-full h-14 px-6 rounded-2xl border-2 border-gray-100 font-black text-xl focus:border-secondary focus:outline-none"
+                    className={`w-full h-14 px-6 rounded-2xl border-2 font-black text-xl focus:outline-none transition-colors ${
+                      autoDetectedPages !== null && !detectingPages
+                        ? 'border-secondary bg-secondary/5 text-primary focus:border-secondary'
+                        : 'border-gray-100 focus:border-secondary'
+                    } ${detectingPages ? 'border-blue-400/50 bg-blue-50 animate-pulse' : ''}`}
                   />
+                  {!detectingPages && autoDetectedPages !== null && (
+                    <p className="text-[11px] font-bold text-secondary/80">
+                      Auto-filled from file. You can still manually adjust if needed.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

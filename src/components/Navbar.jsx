@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Menu, X, User, LogOut, Settings, ChevronDown } from 'lucide-react';
+import { Menu, X, User, LogOut, Settings, ChevronDown, LayoutDashboard, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import logo from '../assets/COMPASS PRINTZ.png';
 
-const Navbar = ({ isAuthenticated, user, logout }) => {
+const Navbar = ({ isAuthenticated, isAdmin, user, logout }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -47,7 +47,16 @@ const Navbar = ({ isAuthenticated, user, logout }) => {
               <>
                 <Link to="/print" className="nav-link text-gray-300 hover:text-secondary transition-colors font-medium">Print</Link>
                 <Link to="/orders" className="nav-link text-gray-300 hover:text-secondary transition-colors font-medium">Orders</Link>
+                <Link to="/cart" className="relative group p-2 hover:bg-white/5 rounded-xl transition-all">
+                  <ShoppingBag className="w-6 h-6 text-gray-300 group-hover:text-secondary transition-colors" />
+                </Link>
               </>
+            )}
+            {isAdmin && (
+              <Link to="/admin" className="flex items-center space-x-2 text-secondary hover:text-secondary-dark transition-colors font-bold bg-secondary/10 px-4 py-2 rounded-xl border border-secondary/20">
+                <LayoutDashboard className="w-4 h-4" />
+                <span>Admin</span>
+              </Link>
             )}
             <Link to="/contact" className="nav-link text-gray-300 hover:text-secondary transition-colors font-medium">Contact</Link>
             
@@ -143,7 +152,25 @@ const Navbar = ({ isAuthenticated, user, logout }) => {
                 >
                   Orders
                 </Link>
+                <Link
+                  to="/cart"
+                  className="flex items-center space-x-2 py-2 text-gray-300 hover:text-secondary text-lg font-medium"
+                  onClick={() => setIsOpen(false)}
+                >
+                  <ShoppingBag className="w-5 h-5" />
+                  <span>Cart</span>
+                </Link>
               </>
+            )}
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="flex items-center space-x-2 py-2 text-secondary text-lg font-black"
+                onClick={() => setIsOpen(false)}
+              >
+                <LayoutDashboard className="w-5 h-5" />
+                <span>Admin Dashboard</span>
+              </Link>
             )}
             <Link
               to="/contact"

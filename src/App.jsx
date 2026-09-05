@@ -5,6 +5,7 @@ import Footer from './components/Footer';
 import Home from './pages/Home';
 import Print from './pages/Print';
 import Orders from './pages/Orders';
+import Cart from './pages/Cart';
 import Contact from './pages/Contact';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -15,13 +16,22 @@ import AdminLayout from './components/AdminLayout';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
 import AdminUploads from './pages/AdminUploads';
+import AdminCustomers from './pages/AdminCustomers';
 
 // Firebase Auth
-import { auth } from './firebase';
+import { auth, db } from './firebase';
 import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 
-const ProtectedAdminRoute = ({ children }) => {
-  const isAdmin = true;
+const ProtectedAdminRoute = ({ children, isAdmin, loading }) => {
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-primary flex items-center justify-center">
+        <div className="text-white text-2xl font-black animate-pulse">Checking Permissions...</div>
+      </div>
+    );
+  }
+
   if (!isAdmin) {
     return <Navigate to="/" replace />;
   }
@@ -30,16 +40,33 @@ const ProtectedAdminRoute = ({ children }) => {
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
       if (user) {
         setIsAuthenticated(true);
         setUser(user);
+        
+        // Fetch user role from Firestore
+        try {
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            setIsAdmin(userData.role === 'admin');
+          } else {
+            setIsAdmin(false);
+          }
+        } catch (error) {
+          console.error("Error fetching user role:", error);
+          setIsAdmin(false);
+        }
       } else {
         setIsAuthenticated(false);
+        setIsAdmin(false);
         setUser(null);
       }
       setLoading(false);
@@ -52,6 +79,7 @@ function App() {
     import('firebase/auth').then(({ signOut }) => {
       signOut(auth).then(() => {
         setIsAuthenticated(false);
+        setIsAdmin(false);
         setUser(null);
       }).catch((error) => {
         console.error("Logout error:", error);
@@ -75,10 +103,11 @@ function App() {
             path="/*"
             element={
               <>
-                <Navbar isAuthenticated={isAuthenticated} user={user} logout={logout} />
+                <Navbar isAuthenticated={isAuthenticated} isAdmin={isAdmin} user={user} logout={logout} />
                 <main className="flex-grow">
                   <Routes>
                     <Route path="/" element={<Home />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
                     <Route 
                       path="/print" 
                       element={
@@ -92,6 +121,14 @@ function App() {
                       element={
                         <PrivateRoute isAuthenticated={isAuthenticated}>
                           <Orders />
+                        </PrivateRoute>
+                      } 
+                    />
+                    <Route 
+                      path="/cart" 
+                      element={
+                        <PrivateRoute isAuthenticated={isAuthenticated}>
+                          <Cart />
                         </PrivateRoute>
                       } 
                     />
@@ -120,13 +157,13 @@ function App() {
           <Route
             path="/admin/*"
             element={
-              <ProtectedAdminRoute>
+              <ProtectedAdminRoute isAdmin={isAdmin} loading={loading}>
                 <Routes>
                   <Route element={<AdminLayout />}>
                     <Route index element={<AdminDashboard />} />
                     <Route path="orders" element={<AdminOrders />} />
                     <Route path="uploads" element={<AdminUploads />} />
-                    <Route path="customers" element={<div className="p-8 text-center text-gray-400 font-black uppercase tracking-widest bg-white rounded-[2.5rem] border border-gray-100 shadow-xl">Customers Management Coming Soon</div>} />
+                    <Route path="customers" element={<AdminCustomers />} />
                   </Route>
                 </Routes>
               </ProtectedAdminRoute>

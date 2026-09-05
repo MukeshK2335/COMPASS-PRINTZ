@@ -1,8 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, UserPlus, ArrowRight, CheckCircle, Loader2 } from 'lucide-react';
+import { Mail, Lock, User, UserPlus, ArrowRight, CheckCircle, Loader2, Phone, MapPin } from 'lucide-react';
 import { useState } from 'react';
-import { auth } from '../firebase';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, updateProfile } from 'firebase/auth';
+import { auth, db } from '../firebase';
+import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -11,6 +12,28 @@ const Signup = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+
+  const createUserDocument = async (user, displayName, additionalData = {}) => {
+    const userRef = doc(db, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      try {
+        await setDoc(userRef, {
+          name: displayName || user.displayName || 'Anonymous',
+          email: user.email,
+          role: 'user',
+          phone: additionalData.phone || '',
+          address: additionalData.address || '',
+          createdAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error("Error creating user document:", err);
+      }
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,6 +51,10 @@ const Signup = () => {
       await updateProfile(userCredential.user, {
         displayName: name
       });
+      
+      // Create user document in Firestore with phone and address
+      await createUserDocument(userCredential.user, name, { phone, address });
+      
       navigate('/login');
     } catch (err) {
       console.error("Signup error:", err);
@@ -43,7 +70,11 @@ const Signup = () => {
 
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      
+      // Create user document in Firestore if it doesn't exist
+      await createUserDocument(result.user, result.user.displayName);
+      
       navigate('/login');
     } catch (err) {
       console.error("Google signup error:", err);
@@ -140,6 +171,42 @@ const Signup = () => {
                     placeholder="Min. 6 characters"
                     disabled={loading}
                   />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-xs font-black text-white uppercase tracking-widest ml-1">Phone Number</label>
+                <div className="relative group">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-secondary transition-colors">
+                    <Phone className="w-5 h-5" />
+                  </div>
+                  <input
+                    required
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm"
+                    placeholder="+91 XXXXX XXXXX"
+                    disabled={loading}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-xs font-black text-white uppercase tracking-widest ml-1">Delivery Address</label>
+                <div className="relative group">
+                  <div className="absolute inset-y-0 left-0 pl-4 pt-4 flex items-start pointer-events-none text-gray-400 group-focus-within:text-secondary transition-colors">
+                    <MapPin className="w-5 h-5" />
+                  </div>
+                  <textarea
+                    required
+                    rows="3"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full pl-12 pr-4 py-4 bg-primary-light/10 border-2 border-primary-light/50 rounded-2xl focus:border-secondary focus:bg-white focus:text-primary focus:outline-none transition-all duration-300 font-bold text-white placeholder:text-gray-400 shadow-sm min-h-[100px]"
+                    placeholder="House No, Street, Landmark, City, PIN"
+                    disabled={loading}
+                  ></textarea>
                 </div>
               </div>
 

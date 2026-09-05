@@ -11,23 +11,57 @@ import {
   CheckCircle,
   FileIcon,
   HardDrive,
-  Loader2
+  Loader2,
+  Trash2
 } from 'lucide-react';
-import { getAllOrders } from '../firebaseService';
+import { getAllOrders, deleteFileFromStorage, hideOrderFromRepository } from '../firebaseService';
 
 const AdminUploads = () => {
   const [uploads, setUploads] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
 
   const fetchUploads = async () => {
     setLoading(true);
     try {
       const result = await getAllOrders();
-      setUploads(result.orders);
+      // Filter out orders marked as hidden in repository
+      const visibleUploads = result.orders.filter(order => !order.hiddenInRepository);
+      setUploads(visibleUploads);
     } catch (error) {
       console.error("Error fetching uploads: ", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDelete = async (file) => {
+    if (!window.confirm(`Are you sure you want to delete the image for "${file.fileName}"? The file will be deleted from storage, and this record will be hidden from the repository, but the order details will remain in the system.`)) {
+      return;
+    }
+
+    setDeletingId(file.docId);
+    try {
+      // 1. Delete the file from Firebase Storage if it exists
+      if (file.filePath) {
+        try {
+          await deleteFileFromStorage(file.filePath);
+        } catch (storageErr) {
+          console.error("Storage deletion failed, continuing with hiding record:", storageErr);
+        }
+      }
+
+      // 2. Hide the Firestore record from the repository
+      await hideOrderFromRepository(file.userId, file.docId);
+      
+      alert('Image deleted and record hidden from repository successfully!');
+      // Update local state to remove the file from the list
+      setUploads(prev => prev.filter(item => item.docId !== file.docId));
+    } catch (error) {
+      console.error("Error during hiding record:", error);
+      alert(`Error updating record: ${error.message}`);
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -195,6 +229,22 @@ const AdminUploads = () => {
                               >
                                 <Download className="w-5 h-5" />
                               </a>
+                              <button 
+                                onClick={() => handleDelete(file)}
+                                disabled={deletingId === file.docId}
+                                className={`p-3 rounded-xl transition-all duration-300 shadow-sm ${
+                                  deletingId === file.docId 
+                                    ? 'bg-gray-100 text-gray-300 cursor-not-allowed' 
+                                    : 'bg-red-50 text-red-400 hover:bg-red-500 hover:text-white'
+                                }`}
+                                title="Delete from Storage"
+                              >
+                                {deletingId === file.docId ? (
+                                  <Loader2 className="w-5 h-5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-5 h-5" />
+                                )}
+                              </button>
                             </>
                           )}
                         </div>

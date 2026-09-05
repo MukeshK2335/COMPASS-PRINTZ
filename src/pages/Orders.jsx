@@ -1,4 +1,4 @@
-import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText } from 'lucide-react';
+import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText, ChevronDown, ChevronUp, MapPin, ExternalLink, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { auth } from '../firebase';
@@ -9,6 +9,7 @@ const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expandedOrder, setExpandedOrder] = useState(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -142,6 +143,7 @@ const Orders = () => {
             orders.map((order) => {
               const config = getStatusConfig(order.status);
               const StatusIcon = config.icon;
+              const isExpanded = expandedOrder === order.docId;
 
               return (
                 <div key={order.docId} className="group relative bg-white rounded-[2.5rem] border border-gray-100 shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden">
@@ -227,13 +229,105 @@ const Orders = () => {
                               <Download className="w-6 h-6 group-hover/btn:scale-110 transition-transform" />
                             </a>
                           )}
-                          <button className="flex-[3] lg:flex-none px-8 py-5 bg-secondary/10 text-secondary rounded-2xl hover:bg-secondary hover:text-primary font-black transition-all duration-300 flex items-center justify-center space-x-3 shadow-sm group/btn">
-                            <span>View Details</span>
-                            <ArrowRight className="w-6 h-6 group-hover/btn:translate-x-2 transition-transform duration-300" />
+                          <button 
+                            onClick={() => setExpandedOrder(isExpanded ? null : order.docId)}
+                            className="flex-[3] lg:flex-none px-8 py-5 bg-secondary/10 text-secondary rounded-2xl hover:bg-secondary hover:text-primary font-black transition-all duration-300 flex items-center justify-center space-x-3 shadow-sm group/btn"
+                          >
+                            <span>{isExpanded ? 'Hide Details' : 'View Details'}</span>
+                            {isExpanded ? <ChevronUp className="w-6 h-6" /> : <ChevronDown className="w-6 h-6" />}
                           </button>
                         </div>
                       </div>
                     </div>
+
+                    {/* Expanded Details Section */}
+                    {isExpanded && (
+                      <div className="mt-10 pt-10 border-t border-gray-50 animate-in fade-in slide-in-from-top-4 duration-500">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+                          <div className="space-y-4">
+                            <div className="flex items-center space-x-3 text-primary">
+                              <MapPin className="w-5 h-5 text-secondary" />
+                              <h4 className="font-black uppercase tracking-widest text-xs">Delivery Address</h4>
+                            </div>
+                            <div className="bg-gray-50 p-6 rounded-[2rem] border border-gray-100 space-y-3">
+                              <div className="flex items-start space-x-3">
+                                <div className="mt-1 bg-white p-2 rounded-lg shadow-sm"><MapPin className="w-4 h-4 text-secondary" /></div>
+                                <p className="text-sm font-bold text-primary leading-relaxed">
+                                  {order.address || 'Address not provided'}
+                                </p>
+                              </div>
+                              {order.phone && (
+                                <div className="flex items-center space-x-3 pt-2 border-t border-gray-100">
+                                  <div className="bg-white p-2 rounded-lg shadow-sm"><Phone className="w-4 h-4 text-secondary" /></div>
+                                  <p className="text-sm font-black text-primary">{order.phone}</p>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="space-y-4">
+                            <div className="flex items-center space-x-3 text-primary">
+                              <ExternalLink className="w-5 h-5 text-secondary" />
+                              <h4 className="font-black uppercase tracking-widest text-xs">Order Timeline</h4>
+                            </div>
+                            <div className="space-y-4 relative before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-100">
+                              <div className="relative pl-8">
+                                <div className="absolute left-0 top-1 w-4 h-4 rounded-full bg-green-500 border-4 border-white shadow-sm" />
+                                <p className="text-xs font-black text-primary">Order Placed</p>
+                                <p className="text-[10px] font-bold text-gray-400 uppercase">{formatDate(order.createdAt)}</p>
+                              </div>
+                              <div className="relative pl-8">
+                                <div className={`absolute left-0 top-1 w-4 h-4 rounded-full ${order.progress >= 50 ? 'bg-green-500' : 'bg-gray-200'} border-4 border-white shadow-sm`} />
+                                <p className="text-xs font-black text-primary">Processing & Printing</p>
+                                <p className="text-[10px] font-bold text-gray-400 uppercase">{order.progress >= 50 ? 'Completed' : 'Pending'}</p>
+                              </div>
+                              <div className="relative pl-8">
+                                <div className={`absolute left-0 top-1 w-4 h-4 rounded-full ${order.status === 'Ready' || order.status === 'Delivered' ? 'bg-green-500' : 'bg-gray-200'} border-4 border-white shadow-sm`} />
+                                <p className="text-xs font-black text-primary">Ready for Collection</p>
+                                <p className="text-[10px] font-bold text-gray-400 uppercase">{order.status === 'Ready' || order.status === 'Delivered' ? 'Ready' : 'In Progress'}</p>
+                              </div>
+                            </div>
+
+                            {/* Delivery Tracking Details inside View Details */}
+                            {(order.deliveryId || order.deliveryProvider) && (
+                              <div className="mt-6 pt-6 border-t border-gray-100">
+                                <div className="flex items-center space-x-3 mb-4">
+                                  <Truck className="w-4 h-4 text-secondary" />
+                                  <h4 className="font-black uppercase tracking-widest text-[10px] text-gray-400">Tracking Info</h4>
+                                </div>
+                                <div className="bg-white p-4 rounded-2xl border border-gray-100 space-y-3">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Provider</span>
+                                    <span className="text-xs font-bold text-primary">{order.deliveryProvider || 'In-House'}</span>
+                                  </div>
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Tracking ID</span>
+                                    <span className="text-xs font-black text-secondary bg-secondary/5 px-2 py-1 rounded-lg">{order.deliveryId}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="space-y-4">
+                            <div className="flex items-center space-x-3 text-primary">
+                              <IndianRupee className="w-5 h-5 text-secondary" />
+                              <h4 className="font-black uppercase tracking-widest text-xs">Payment Summary</h4>
+                            </div>
+                            <div className="bg-primary p-6 rounded-[2rem] text-white">
+                              <div className="flex justify-between items-center mb-2">
+                                <span className="text-xs font-bold opacity-60">Status</span>
+                                <span className="text-xs font-black uppercase tracking-widest text-secondary">Paid</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-xs font-bold opacity-60">Method</span>
+                                <span className="text-xs font-black uppercase tracking-widest">Online Payment</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

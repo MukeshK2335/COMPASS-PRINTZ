@@ -1,8 +1,9 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Mail, Lock, LogIn, ArrowRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { auth } from '../firebase';
+import { auth, db } from '../firebase';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -12,6 +13,24 @@ const Login = () => {
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  const createUserDocument = async (user) => {
+    const userRef = doc(db, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      try {
+        await setDoc(userRef, {
+          name: user.displayName || 'Anonymous',
+          email: user.email,
+          role: 'user',
+          createdAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error("Error creating user document:", err);
+      }
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -35,7 +54,11 @@ const Login = () => {
 
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      
+      // Ensure document exists even if they "log in" for the first time
+      await createUserDocument(result.user);
+      
       navigate(from, { replace: true });
     } catch (err) {
       console.error("Google login error:", err);

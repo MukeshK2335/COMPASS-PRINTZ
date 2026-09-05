@@ -1,7 +1,8 @@
 import { 
   ref, 
   uploadBytes, 
-  getDownloadURL 
+  getDownloadURL,
+  deleteObject
 } from 'firebase/storage';
 import { 
   collection, 
@@ -12,7 +13,9 @@ import {
   where, 
   orderBy, 
   serverTimestamp,
-  getDoc
+  getDoc,
+  updateDoc,
+  deleteDoc
 } from 'firebase/firestore';
 import { storage, db } from './firebase';
 
@@ -39,8 +42,14 @@ export const uploadFile = async (file, uid, orderId) => {
   const filePath = `orders/${uid}/${orderId}/${file.name}`;
   const storageRef = ref(storage, filePath);
 
+  // Set metadata to force download
+  const metadata = {
+    contentDisposition: `attachment; filename="${file.name}"`,
+    contentType: file.type
+  };
+
   try {
-    const snapshot = await uploadBytes(storageRef, file);
+    const snapshot = await uploadBytes(storageRef, file, metadata);
     const downloadURL = await getDownloadURL(snapshot.ref);
     
     return {
@@ -106,6 +115,8 @@ export const createOrder = async (orderData) => {
     filePath,
     status: 'Pending',
     progress: 0,
+    address: orderData.address || '',
+    phone: orderData.phone || '',
     createdAt: serverTimestamp()
   };
 
@@ -197,18 +208,184 @@ export const getAllOrders = async () => {
   }
 };
 
-export const updateOrderStatus = async (userId, orderDocId, newStatus, progress) => {
+// --- Cart Services ---
+
+export const addToCart = async (cartItem) => {
+  const { 
+    uid, 
+    colorOrBW, 
+    paperSize, 
+    numberOfPages, 
+    numberOfCopies, 
+    price, 
+    file, 
+    fileName 
+  } = cartItem;
+
+  if (!uid) throw new Error('User ID is required');
+  
+  // We need to upload the file to storage first, just like in createOrder
+  // But we use a 'cart' folder instead of 'orders'
+  const cartId = `CART-${Date.now().toString(36)}`.toUpperCase();
+  
+  let fileURL = null;
+  let filePath = null;
+
+  if (file) {
+    const storagePath = `cart/${uid}/${cartId}/${file.name}`;
+    const storageRef = ref(storage, storagePath);
+    const metadata = {
+      contentDisposition: `attachment; filename="${file.name}"`,
+      contentType: file.type
+    };
+
+    const snapshot = await uploadBytes(storageRef, file, metadata);
+    fileURL = await getDownloadURL(snapshot.ref);
+    filePath = storagePath;
+  }
+
+  const cartDoc = {
+    cartId,
+    colorOrBW,
+    paperSize,
+    numberOfPages: parseInt(numberOfPages),
+    numberOfCopies: parseInt(numberOfCopies),
+    price: parseFloat(price),
+    fileName: fileName || (file ? file.name : null),
+    fileURL,
+    filePath,
+    createdAt: serverTimestamp()
+  };
+
+  try {
+    const cartRef = collection(db, 'users', uid, 'cart');
+    const docRef = await addDoc(cartRef, cartDoc);
+    return { success: true, docId: docRef.id, ...cartDoc };
+  } catch (error) {
+    console.error('Error adding to cart:', error);
+    throw error;
+  }
+};
+
+export const getCart = async (uid) => {
+  if (!uid) throw new Error('User ID is required');
+
+  try {
+    const cartRef = collection(db, 'users', uid, 'cart');
+    const q = query(cartRef, orderBy('createdAt', 'desc'));
+    const querySnapshot = await getDocs(q);
+
+    const cartItems = [];
+    querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      cartItems.push({
+        docId: doc.id,
+        ...data,
+        createdAt: data.createdAt?.toDate?.() || new Date()
+      });
+    });
+
+    return { success: true, items: cartItems, count: cartItems.length };
+  } catch (error) {
+    console.error('Error fetching cart:', error);
+    throw error;
+  }
+};
+
+export const removeFromCart = async (uid, docId) => {
+  if (!uid || !docId) throw new Error('User ID and Document ID are required');
+
+  try {
+    const docRef = doc(db, 'users', uid, 'cart', docId);
+    await deleteDoc(docRef);
+    return { success: true };
+  } catch (error) {
+    console.error('Error removing from cart:', error);
+    throw error;
+  }
+};
+
+export const clearCart = async (uid) => {
+  if (!uid) throw new Error('User ID is required');
+
+  try {
+    const cartRef = collection(db, 'users', uid, 'cart');
+    const querySnapshot = await getDocs(cartRef);
+    
+    const deletePromises = querySnapshot.docs.map(doc => deleteDoc(doc.ref));
+    await Promise.all(deletePromises);
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error clearing cart:', error);
+    throw error;
+  }
+};
+
+export const checkoutCart = async (uid, address, phone) => {
+  if (!uid) throw new Error('User ID is required');
+
+  try {
+    const { items } = await getCart(uid);
+    if (items.length === 0) throw new Error('Cart is empty');
+
+    const bulkOrderId = `BULK-${Date.now().toString(36)}`.toUpperCase();
+    const orderPromises = items.map(async (item) => {
+      const orderId = generateOrderId();
+      
+      // We need to move the file from 'cart' storage to 'orders' storage?
+      // Actually, we can just reuse the fileURL and filePath from the cart item
+      // to avoid re-uploading, but usually it's cleaner to have it in the orders path.
+      // For simplicity, let's just reuse the existing fileURL/filePath but label it.
+
+      const orderDoc = {
+        orderId,
+        bulkOrderId, // Link them together
+        userId: uid,
+        colorOrBW: item.colorOrBW,
+        paperSize: item.paperSize,
+        numberOfPages: item.numberOfPages,
+        numberOfCopies: item.numberOfCopies,
+        price: item.price,
+        fileName: item.fileName,
+        fileURL: item.fileURL,
+        filePath: item.filePath,
+        status: 'Pending',
+        progress: 0,
+        address,
+        phone,
+        createdAt: serverTimestamp()
+      };
+
+      const ordersRef = collection(db, 'users', uid, 'orders');
+      return addDoc(ordersRef, orderDoc);
+    });
+
+    await Promise.all(orderPromises);
+    await clearCart(uid);
+    
+    return { success: true, bulkOrderId };
+  } catch (error) {
+    console.error('Error during checkout:', error);
+    throw error;
+  }
+};
+
+export const updateOrderStatus = async (userId, orderDocId, newStatus, progress, deliveryInfo = {}) => {
   if (!userId || !orderDocId) {
     throw new Error('User ID and Order Doc ID are required');
   }
 
   try {
     const orderRef = doc(db, 'users', userId, 'orders', orderDocId);
-    await updateDoc(orderRef, {
+    const updateData = {
       status: newStatus,
       progress: progress,
-      updatedAt: serverTimestamp()
-    });
+      updatedAt: serverTimestamp(),
+      ...deliveryInfo
+    };
+    
+    await updateDoc(orderRef, updateData);
 
     return { success: true };
   } catch (error) {
@@ -216,8 +393,6 @@ export const updateOrderStatus = async (userId, orderDocId, newStatus, progress)
     throw error;
   }
 };
-
-import { updateDoc } from 'firebase/firestore';
 
 export const validateOrderInput = (orderData) => {
   const errors = [];
@@ -256,6 +431,63 @@ export const validateOrderInput = (orderData) => {
   };
 };
 
+export const getAllUsers = async () => {
+  try {
+    const usersRef = collection(db, 'users');
+    const querySnapshot = await getDocs(usersRef);
+
+    const users = [];
+    for (const userDoc of querySnapshot.docs) {
+      const data = userDoc.data();
+      const uid = userDoc.id;
+      
+      // Get stats for this user
+      const ordersRef = collection(db, 'users', uid, 'orders');
+      const ordersSnapshot = await getDocs(ordersRef);
+      
+      let totalSpent = 0;
+      ordersSnapshot.forEach(order => {
+        totalSpent += (order.data().price || 0);
+      });
+
+      users.push({
+        uid,
+        ...data,
+        totalOrders: ordersSnapshot.size,
+        totalSpent,
+        createdAt: data.createdAt?.toDate?.() || data.createdAt || new Date()
+      });
+    }
+
+    return {
+      success: true,
+      users,
+      count: users.length
+    };
+  } catch (error) {
+    console.error('Error fetching all users:', error);
+    throw error;
+  }
+};
+
+export const deleteUserAccount = async (uid) => {
+  if (!uid) throw new Error('User ID is required');
+  try {
+    // 1. Delete user document
+    const userRef = doc(db, 'users', uid);
+    await deleteDoc(userRef);
+
+    // Note: This only deletes the Firestore profile. 
+    // To delete the Auth account, it must be done from Firebase Console 
+    // or via a Cloud Function (Admin SDK) for security reasons.
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    throw error;
+  }
+};
+
 export const calculatePrice = (paperSize, colorOrBW, numberOfPages, numberOfCopies) => {
   const prices = {
     A4: { Color: 10, 'Black & White': 2 },
@@ -267,4 +499,52 @@ export const calculatePrice = (paperSize, colorOrBW, numberOfPages, numberOfCopi
   const total = pricePerPage * numberOfPages * numberOfCopies;
   
   return total;
+};
+
+export const deleteFileFromStorage = async (filePath) => {
+  if (!filePath) {
+    throw new Error('File path is required for deletion');
+  }
+
+  try {
+    const storageRef = ref(storage, filePath);
+    await deleteObject(storageRef);
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting file from storage:', error);
+    throw error;
+  }
+};
+
+export const deleteOrderRecord = async (uid, docId) => {
+  if (!uid || !docId) {
+    throw new Error('User ID and Document ID are required to delete an order record');
+  }
+
+  try {
+    const orderRef = doc(db, 'users', uid, 'orders', docId);
+    await deleteDoc(orderRef);
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting order record from Firestore:', error);
+    throw error;
+  }
+};
+
+export const hideOrderFromRepository = async (uid, docId) => {
+  if (!uid || !docId) {
+    throw new Error('User ID and Document ID are required to hide an order record');
+  }
+
+  try {
+    const orderRef = doc(db, 'users', uid, 'orders', docId);
+    await updateDoc(orderRef, {
+      hiddenInRepository: true,
+      updatedAt: serverTimestamp()
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error hiding order record in Firestore:', error);
+    throw error;
+  }
 };

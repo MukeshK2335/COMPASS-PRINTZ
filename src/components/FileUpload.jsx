@@ -64,7 +64,7 @@ const FileUpload = ({ onFileSelect }) => {
           <h3 className="text-2xl font-black text-primary mb-2 tracking-tight">Drag & Drop your file</h3>
           <p className="text-gray-400 font-bold uppercase tracking-widest text-xs mb-6">or click to browse from computer</p>
           <div className="px-6 py-2 bg-white rounded-full border border-gray-100 text-xs font-black text-gray-400 uppercase tracking-widest shadow-sm">
-            PDF, DOC, PNG, JPG (Max 10MB)
+            PDF, DOCX, PNG, JPG (Max 10MB)
           </div>
         </div>
       ) : (

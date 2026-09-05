@@ -141,9 +141,9 @@ const AdminDashboard = () => {
       </div>
 
       {/* Tables & Activities Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+      <div className="grid grid-cols-1 gap-12">
         {/* Recent Orders Table */}
-        <div className="lg:col-span-2 bg-white rounded-[2.5rem] border border-gray-100 shadow-xl overflow-hidden flex flex-col">
+        <div className="bg-white rounded-[2.5rem] border border-gray-100 shadow-xl overflow-hidden flex flex-col">
           <div className="p-8 border-b border-gray-50 flex items-center justify-between bg-white sticky top-0 z-10">
             <h3 className="text-2xl font-black text-primary flex items-center gap-4">
               <div className="bg-secondary/10 p-3 rounded-2xl"><ShoppingBag className="w-6 h-6 text-secondary" /></div>
@@ -201,55 +201,6 @@ const AdminDashboard = () => {
                 </tbody>
               </table>
             )}
-          </div>
-        </div>
-
-        {/* Quick Actions / Activity Feed */}
-        <div className="lg:col-span-1 space-y-8">
-          <div className="bg-primary rounded-[2.5rem] p-8 text-white relative overflow-hidden shadow-2xl">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-secondary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-            <h3 className="text-xl font-black mb-8 relative z-10 border-b border-white/10 pb-6 tracking-tight">System Status</h3>
-            <div className="space-y-6 relative z-10">
-              <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 shadow-inner">
-                <span className="text-sm font-bold text-gray-400">Main Printer</span>
-                <span className="flex items-center space-x-2">
-                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.5)]"></span>
-                  <span className="text-xs font-black text-green-500 uppercase">Online</span>
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 shadow-inner">
-                <span className="text-sm font-bold text-gray-400">Color Plotter</span>
-                <span className="flex items-center space-x-2">
-                  <span className="w-2 h-2 bg-amber-500 rounded-full shadow-[0_0_10px_rgba(245,158,11,0.5)]"></span>
-                  <span className="text-xs font-black text-amber-500 uppercase">Idle</span>
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 shadow-inner">
-                <span className="text-sm font-bold text-gray-400">Server Status</span>
-                <span className="flex items-center space-x-2">
-                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.5)]"></span>
-                  <span className="text-xs font-black text-green-500 uppercase">Healthy</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-xl relative group">
-            <h3 className="text-xl font-black text-primary mb-8 tracking-tight flex items-center gap-3">
-              <div className="bg-secondary/10 p-2 rounded-xl"><Users className="w-5 h-5 text-secondary" /></div>
-              Active Users
-            </h3>
-            <div className="flex -space-x-3 mb-8 overflow-hidden">
-              {orders.slice(0, 5).map((order, i) => (
-                <div key={i} className="w-10 h-10 rounded-xl bg-primary border-2 border-white flex items-center justify-center text-secondary text-xs font-black shadow-lg">
-                  {order.userName?.charAt(0).toUpperCase() || 'U'}
-                </div>
-              ))}
-              <div className="w-10 h-10 rounded-xl bg-gray-50 border-2 border-white flex items-center justify-center text-gray-400 text-xs font-black shadow-lg">
-                +{Math.max(0, orders.length - 5)}
-              </div>
-            </div>
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{orders.length} total orders</p>
           </div>
         </div>
       </div>

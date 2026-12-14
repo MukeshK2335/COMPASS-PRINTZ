@@ -6,7 +6,7 @@ import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash,
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { createOrder, validateOrderInput, calculatePrice, addToCart, getPricingConfig, validatePromoCode, DEFAULT_PRICING, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES, getAvailableSheetTypes } from '../firebaseService';
+import { validateOrderInput, calculatePrice, addToCart, getPricingConfig, validatePromoCode, DEFAULT_PRICING, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES, getAvailableSheetTypes } from '../firebaseService';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -206,7 +206,7 @@ const Print = () => {
     }
   };
 
-  const handleOrder = async (e) => {
+  const handleOrder = (e) => {
     e.preventDefault();
     setError('');
 
@@ -237,7 +237,7 @@ const Print = () => {
       sheetType,
       numberOfPages: pages,
       numberOfCopies: copies,
-      price: totalPrice,
+      price: payableAmount,
       file: file,
       fileName: file.name,
       address,
@@ -250,42 +250,30 @@ const Print = () => {
       return;
     }
 
-    setLoading(true);
-    try {
-      const result = await createOrder(orderData);
-      
-      if (result.success) {
-        navigate('/payment', {
-          state: {
-            orderId: result.orderId,
-            docId: result.docId,
-            isBulkOrder: false,
-            amount: payableAmount,
-            originalAmount: totalPrice,
-            discountAmount,
-            promoCode: appliedPromo?.code || null,
-            items: [
-              {
-                fileName: result.fileName,
-                paperSize: result.paperSize,
-                colorOrBW: result.colorOrBW,
-                sheetType: result.sheetType,
-                numberOfCopies: result.numberOfCopies,
-                numberOfPages: result.numberOfPages,
-                price: result.price
-              }
-            ],
-            address: result.address,
-            phone: result.phone
+    // The order is only created after payment succeeds on the Payment page.
+    navigate('/payment', {
+      state: {
+        isBulkOrder: false,
+        amount: payableAmount,
+        originalAmount: totalPrice,
+        discountAmount,
+        promoCode: appliedPromo?.code || null,
+        items: [
+          {
+            fileName: file.name,
+            paperSize,
+            colorOrBW: printType,
+            sheetType,
+            numberOfCopies: copies,
+            numberOfPages: pages,
+            price: payableAmount
           }
-        });
+        ],
+        address,
+        phone: phoneNumber,
+        pendingOrder: orderData
       }
-    } catch (err) {
-      console.error("Error placing order: ", err);
-      setError(err.message || 'Failed to place order. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    });
   };
 
   return (

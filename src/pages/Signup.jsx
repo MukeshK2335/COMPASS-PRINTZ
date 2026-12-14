@@ -93,9 +93,19 @@ const Signup = () => {
       case 'auth/weak-password':
         return 'Password is too weak. Please use a stronger password.';
       case 'auth/popup-closed-by-user':
-        return 'Sign-in popup was closed. Please try again.';
+        return 'Sign-in popup was closed before completing. Please try again.';
+      case 'auth/cancelled-popup-request':
+        return 'Sign-in was cancelled. Please try again.';
+      case 'auth/popup-blocked':
+        return 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
+      case 'auth/unauthorized-domain':
+        return `This domain is not authorized for Google sign-in. Add "mukeshk2335.github.io" in Firebase Console → Authentication → Settings → Authorized domains. (${code})`;
+      case 'auth/operation-not-allowed':
+        return `Google sign-in is not enabled. Turn on the Google provider in Firebase Console → Authentication → Sign-in method. (${code})`;
+      case 'auth/network-request-failed':
+        return 'Network error. Please check your connection and try again.';
       default:
-        return 'Failed to create account. Please try again.';
+        return `Failed to create account (${code || 'unknown error'}). Please try again.`;
     }
   };
 

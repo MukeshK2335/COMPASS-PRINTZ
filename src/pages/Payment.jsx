@@ -19,6 +19,8 @@ import {
 import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
+  createOrder,
+  checkoutCart,
   updateOrderPayment,
   updateBulkOrderPayment,
   getUserOrders
@@ -45,6 +47,23 @@ const Payment = () => {
   const items = state.items || [];
   const address = state.address || '';
   const phone = state.phone || '';
+  const pendingOrder = state.pendingOrder || null;
+  const pendingCart = state.pendingCart || null;
+
+  // The order is placed only after a successful payment.
+  const finalizeOrder = async (uid, paymentData) => {
+    if (pendingOrder) {
+      await createOrder({ ...pendingOrder, uid, ...paymentData });
+    } else if (pendingCart) {
+      await checkoutCart(uid, pendingCart.address, pendingCart.phone, paymentData);
+    } else if (isBulkOrder && bulkOrderId) {
+      await updateBulkOrderPayment(uid, bulkOrderId, paymentData);
+    } else if (docId) {
+      await updateOrderPayment(uid, docId, paymentData);
+    } else {
+      throw new Error('No order information found to place this order');
+    }
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -146,12 +165,8 @@ const Payment = () => {
           paymentMethod: 'Razorpay',
           paymentTransactionId: `TXN-DEMO-${Date.now()}`
         };
-        if (isBulkOrder && bulkOrderId) {
-          await updateBulkOrderPayment(user.uid, bulkOrderId, paymentData);
-        } else if (docId) {
-          await updateOrderPayment(user.uid, docId, paymentData);
-        }
-        alert('Payment successful! Demo mode - order marked as paid.');
+        await finalizeOrder(user.uid, paymentData);
+        alert('Payment successful! Your order has been placed.');
         navigate('/orders');
       } catch (err) {
         console.error('Demo payment error:', err);
@@ -170,7 +185,6 @@ const Payment = () => {
 
       const totalAmount = orderData?.amount || initialAmount;
       const amountInPaisa = Math.round(totalAmount * 100);
-      const displayOrderId = bulkOrderId || orderId || 'ORDER';
 
       const options = {
         key: RAZORPAY_KEY_ID,
@@ -178,8 +192,8 @@ const Payment = () => {
         currency: 'INR',
         name: 'COMPASS PRINTZ',
         description: isBulkOrder
-          ? `Bulk Print Order - ${bulkOrderId}`
-          : `Print Order - ${orderId}`,
+          ? `Bulk Print Order${bulkOrderId ? ` - ${bulkOrderId}` : ''}`
+          : `Print Order${orderId ? ` - ${orderId}` : ''}`,
         order_id: null,
         handler: async (response) => {
           try {
@@ -190,16 +204,12 @@ const Payment = () => {
               razorpayOrderId: response.razorpay_order_id,
               razorpaySignature: response.razorpay_signature
             };
-            if (isBulkOrder && bulkOrderId) {
-              await updateBulkOrderPayment(user.uid, bulkOrderId, paymentData);
-            } else if (docId) {
-              await updateOrderPayment(user.uid, docId, paymentData);
-            }
+            await finalizeOrder(user.uid, paymentData);
             alert(`Payment successful! Transaction ID: ${response.razorpay_payment_id}`);
             navigate('/orders');
           } catch (err) {
             console.error('Payment update error:', err);
-            setError('Payment successful but order update failed. Please contact support.');
+            setError('Payment successful but order could not be placed. Please contact support.');
           } finally {
             setProcessingRazorpay(false);
           }
@@ -424,6 +434,7 @@ const Payment = () => {
                     </div>
                   </button>
 
+                  {/* Pay Later option hidden for now — keeping Pay Now only.
                   <div className="flex items-center gap-4 py-2">
                     <div className="flex-1 h-px bg-gray-100" />
                     <span className="text-xs font-black text-gray-300 uppercase tracking-widest">
@@ -483,6 +494,7 @@ const Payment = () => {
                       </div>
                     </div>
                   </button>
+                  */}
                 </div>
               </div>
 

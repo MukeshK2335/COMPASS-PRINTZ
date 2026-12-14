@@ -73,15 +73,26 @@ const Login = () => {
       case 'auth/user-not-found':
         return 'No account found with this email address.';
       case 'auth/wrong-password':
-        return 'Incorrect password. Please try again.';
+      case 'auth/invalid-credential':
+        return 'Incorrect email or password. Please try again.';
       case 'auth/invalid-email':
         return 'Please enter a valid email address.';
       case 'auth/too-many-requests':
         return 'Too many failed attempts. Please try again later.';
       case 'auth/popup-closed-by-user':
-        return 'Sign-in popup was closed. Please try again.';
+        return 'Sign-in popup was closed before completing. Please try again.';
+      case 'auth/cancelled-popup-request':
+        return 'Sign-in was cancelled. Please try again.';
+      case 'auth/popup-blocked':
+        return 'Your browser blocked the sign-in popup. Please allow popups for this site and try again.';
+      case 'auth/unauthorized-domain':
+        return `This domain is not authorized for Google sign-in. Add "mukeshk2335.github.io" in Firebase Console → Authentication → Settings → Authorized domains. (${code})`;
+      case 'auth/operation-not-allowed':
+        return `Google sign-in is not enabled. Turn on the Google provider in Firebase Console → Authentication → Sign-in method. (${code})`;
+      case 'auth/network-request-failed':
+        return 'Network error. Please check your connection and try again.';
       default:
-        return 'Failed to log in. Please check your credentials.';
+        return `Failed to log in (${code || 'unknown error'}). Please try again.`;
     }
   };
 

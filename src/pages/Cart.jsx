@@ -21,7 +21,7 @@ import {
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { getCart, removeFromCart, checkoutCart, validatePromoCode } from '../firebaseService';
+import { getCart, removeFromCart, validatePromoCode } from '../firebaseService';
 
 const Cart = () => {
   const navigate = useNavigate();
@@ -86,7 +86,7 @@ const Cart = () => {
     }
   };
 
-  const handleCheckout = async () => {
+  const handleCheckout = () => {
     if (!user) return;
     if (cartItems.length === 0) return;
     if (!address.trim() || !phoneNumber.trim()) {
@@ -94,42 +94,31 @@ const Cart = () => {
       return;
     }
 
-    setCheckingOut(true);
     setError('');
-    try {
-      const cartSnapshot = cartItems.map(item => ({
-        fileName: item.fileName,
-        paperSize: item.paperSize,
-        colorOrBW: item.colorOrBW,
-        sheetType: item.sheetType || 'Plain',
-        numberOfCopies: item.numberOfCopies,
-        numberOfPages: item.numberOfPages,
-        price: item.price
-      }));
+    const cartSnapshot = cartItems.map(item => ({
+      fileName: item.fileName,
+      paperSize: item.paperSize,
+      colorOrBW: item.colorOrBW,
+      sheetType: item.sheetType || 'Plain',
+      numberOfCopies: item.numberOfCopies,
+      numberOfPages: item.numberOfPages,
+      price: item.price
+    }));
 
-      const result = await checkoutCart(user.uid, address, phoneNumber);
-      if (result.success) {
-        navigate('/payment', {
-          state: {
-            orderId: result.bulkOrderId,
-            bulkOrderId: result.bulkOrderId,
-            isBulkOrder: true,
-            amount: payableAmount,
-            originalAmount: totalAmount,
-            discountAmount,
-            promoCode: appliedPromo?.code || null,
-            items: cartSnapshot,
-            address,
-            phone: phoneNumber
-          }
-        });
+    // Orders are only created after payment succeeds on the Payment page.
+    navigate('/payment', {
+      state: {
+        isBulkOrder: true,
+        amount: payableAmount,
+        originalAmount: totalAmount,
+        discountAmount,
+        promoCode: appliedPromo?.code || null,
+        items: cartSnapshot,
+        address,
+        phone: phoneNumber,
+        pendingCart: { address, phone: phoneNumber }
       }
-    } catch (err) {
-      console.error("Checkout error:", err);
-      setError(err.message || 'Checkout failed');
-    } finally {
-      setCheckingOut(false);
-    }
+    });
   };
 
   const totalAmount = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);

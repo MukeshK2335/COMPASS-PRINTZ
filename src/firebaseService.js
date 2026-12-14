@@ -119,9 +119,11 @@ export const createOrder = async (orderData) => {
     progress: 0,
     address: orderData.address || '',
     phone: orderData.phone || '',
-    paymentStatus: 'Pending',
-    paymentMethod: null,
-    paymentTransactionId: null,
+    paymentStatus: orderData.paymentStatus || 'Pending',
+    paymentMethod: orderData.paymentMethod || null,
+    paymentTransactionId: orderData.paymentTransactionId || null,
+    razorpayOrderId: orderData.razorpayOrderId || null,
+    razorpaySignature: orderData.razorpaySignature || null,
     isBulkOrder: false,
     bulkOrderId: null,
     createdAt: serverTimestamp()
@@ -331,7 +333,7 @@ export const clearCart = async (uid) => {
   }
 };
 
-export const checkoutCart = async (uid, address, phone) => {
+export const checkoutCart = async (uid, address, phone, paymentData = {}) => {
   if (!uid) throw new Error('User ID is required');
 
   try {
@@ -364,9 +366,11 @@ export const checkoutCart = async (uid, address, phone) => {
         progress: 0,
         address,
         phone,
-        paymentStatus: 'Pending',
-        paymentMethod: null,
-        paymentTransactionId: null,
+        paymentStatus: paymentData.paymentStatus || 'Pending',
+        paymentMethod: paymentData.paymentMethod || null,
+        paymentTransactionId: paymentData.paymentTransactionId || null,
+        razorpayOrderId: paymentData.razorpayOrderId || null,
+        razorpaySignature: paymentData.razorpaySignature || null,
         isBulkOrder: true,
         createdAt: serverTimestamp()
       };

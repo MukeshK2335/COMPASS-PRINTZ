@@ -23,7 +23,10 @@ import {
   FolderDown,
   Layers,
   Hash,
-  GripVertical
+  GripVertical,
+  CreditCard,
+  XCircle,
+  AlertCircle
 } from 'lucide-react';
 import { storage } from '../firebase';
 import { ref, getBlob } from 'firebase/storage';
@@ -45,6 +48,7 @@ const AdminOrders = () => {
   const [filterPaperSize, setFilterPaperSize] = useState('All');
   const [filterPrintType, setFilterPrintType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
+  const [filterPayment, setFilterPayment] = useState('All');
   
   // Delivery Info State
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
@@ -98,8 +102,18 @@ const AdminOrders = () => {
       result = result.filter(order => order.status === filterStatus);
     }
 
+    if (filterPayment !== 'All') {
+      if (filterPayment === 'Paid') {
+        result = result.filter(order => order.paymentStatus === 'Paid');
+      } else if (filterPayment === 'Unpaid') {
+        result = result.filter(order => order.paymentStatus !== 'Paid' || !order.paymentStatus);
+      } else if (filterPayment === 'PayLater') {
+        result = result.filter(order => order.paymentMethod === 'PayLater');
+      }
+    }
+
     setFilteredOrders(result);
-  }, [orders, searchTerm, filterPaperSize, filterPrintType, filterStatus]);
+  }, [orders, searchTerm, filterPaperSize, filterPrintType, filterStatus, filterPayment]);
 
   const displayRows = useMemo(() => {
     const seenBulkIds = new Set();
@@ -114,6 +128,8 @@ const AdminOrders = () => {
         const totalPrice = items.reduce((sum, it) => sum + (it.price || 0), 0);
         const totalPages = items.reduce((sum, it) => sum + (it.numberOfPages || 0) * (it.numberOfCopies || 0), 0);
         const allSameStatus = items.every(it => it.status === first.status);
+        const allSamePaymentStatus = items.every(it => (it.paymentStatus || 'Pending') === (first.paymentStatus || 'Pending'));
+        const paidItemsCount = items.filter(it => it.paymentStatus === 'Paid').length;
         rows.push({
           rowId: `bulk-${order.bulkOrderId}`,
           rowType: 'bulk',
@@ -126,6 +142,11 @@ const AdminOrders = () => {
           phone: first.phone,
           address: first.address,
           status: allSameStatus ? first.status : 'Mixed',
+          paymentStatus: allSamePaymentStatus ? (first.paymentStatus || 'Pending') : 'Mixed',
+          paymentMethod: allSamePaymentStatus ? (first.paymentMethod || null) : 'Mixed',
+          paymentTransactionId: allSamePaymentStatus ? (first.paymentTransactionId || null) : null,
+          paidItemsCount,
+          totalItemsCount: items.length,
           createdAt: first.createdAt,
           totalPrice,
           totalPages,
@@ -144,6 +165,9 @@ const AdminOrders = () => {
           phone: order.phone,
           address: order.address,
           status: order.status,
+          paymentStatus: order.paymentStatus || 'Pending',
+          paymentMethod: order.paymentMethod || null,
+          paymentTransactionId: order.paymentTransactionId || null,
           createdAt: order.createdAt,
           totalPrice: order.price || 0,
           totalPages: (order.numberOfPages || 0) * (order.numberOfCopies || 0),
@@ -330,6 +354,47 @@ const AdminOrders = () => {
     }
   };
 
+  const getPaymentConfig = (paymentStatus, paymentMethod) => {
+    if (paymentStatus === 'Mixed') {
+      return {
+        color: 'text-amber-600',
+        bg: 'bg-amber-500/10',
+        border: 'border-amber-500/20',
+        icon: AlertCircle,
+        label: 'Partially Paid',
+        description: 'Some items paid'
+      };
+    }
+    if (paymentStatus === 'Paid') {
+      return {
+        color: 'text-green-600',
+        bg: 'bg-green-500/10',
+        border: 'border-green-500/20',
+        icon: CheckCircle,
+        label: 'PAID',
+        description: paymentMethod === 'Razorpay' ? 'Paid via Razorpay' : 'Paid'
+      };
+    }
+    if (paymentMethod === 'PayLater') {
+      return {
+        color: 'text-orange-600',
+        bg: 'bg-orange-500/10',
+        border: 'border-orange-500/20',
+        icon: Clock,
+        label: 'PAY LATER',
+        description: 'Customer opted Pay Later'
+      };
+    }
+    return {
+      color: 'text-red-600',
+      bg: 'bg-red-500/10',
+      border: 'border-red-500/20',
+      icon: XCircle,
+      label: 'UNPAID',
+      description: 'Payment pending'
+    };
+  };
+
   const formatDate = (date) => {
     if (!date) return 'Just now';
     if (date instanceof Date) {
@@ -408,6 +473,25 @@ const AdminOrders = () => {
               {statusOptions.map(opt => (
                 <option key={opt} value={opt}>{opt}</option>
               ))}
+            </select>
+          </div>
+
+          <div className="relative">
+            <select
+              value={filterPayment}
+              onChange={(e) => setFilterPayment(e.target.value)}
+              className="appearance-none pl-6 pr-12 py-4 bg-white border border-gray-200 rounded-2xl font-black text-gray-600 hover:border-secondary hover:text-primary transition-all shadow-sm focus:outline-none cursor-pointer"
+              style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'right 1.5rem center',
+                backgroundSize: '1rem'
+              }}
+            >
+              <option value="All">All Payments</option>
+              <option value="Paid">✅ Paid</option>
+              <option value="Unpaid">❌ Unpaid</option>
+              <option value="PayLater">⏰ Pay Later</option>
             </select>
           </div>
         </div>
@@ -516,6 +600,7 @@ const AdminOrders = () => {
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">File Details</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Specs</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Status</th>
+                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Payment</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-right">Amount</th>
                   <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap"></th>
                 </tr>
@@ -523,6 +608,8 @@ const AdminOrders = () => {
               <tbody className="divide-y divide-gray-50">
                 {displayRows.map((row) => {
                   const config = getStatusConfig(row.status);
+                  const paymentConfig = getPaymentConfig(row.paymentStatus, row.paymentMethod);
+                  const PaymentIcon = paymentConfig.icon;
                   const isExpanded = expandedRow === row.rowId;
                   const isBulk = row.rowType === 'bulk';
                   const items = getItemsFromRow(row);
@@ -696,6 +783,39 @@ const AdminOrders = () => {
                             </div>
                           )}
                         </td>
+                        <td className="px-8 py-8">
+                          <div className="flex justify-center">
+                            <div className={`inline-flex flex-col items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border shadow-sm ${paymentConfig.bg} ${paymentConfig.color} ${paymentConfig.border}`}>
+                              <div className="flex items-center gap-1.5">
+                                <PaymentIcon className="w-4 h-4" />
+                                <span>{paymentConfig.label}</span>
+                              </div>
+                              {row.paymentStatus === 'Mixed' && (
+                                <div className="flex items-center gap-1 mt-0.5 pt-1 border-t border-current/10 text-[9px] font-bold opacity-80">
+                                  <span>{row.paidItemsCount}/{row.totalItemsCount} paid</span>
+                                </div>
+                              )}
+                              {row.paymentStatus === 'Paid' && row.paymentMethod === 'Razorpay' && (
+                                <div className="flex items-center gap-1 mt-0.5 pt-1 border-t border-current/10 text-[9px] font-bold opacity-70">
+                                  <CreditCard className="w-3 h-3" />
+                                  <span>Online</span>
+                                </div>
+                              )}
+                              {row.paymentMethod === 'PayLater' && (
+                                <div className="flex items-center gap-1 mt-0.5 pt-1 border-t border-current/10 text-[9px] font-bold opacity-70">
+                                  <Clock className="w-3 h-3" />
+                                  <span>Outstanding</span>
+                                </div>
+                              )}
+                              {!row.paymentStatus || (row.paymentStatus !== 'Paid' && row.paymentStatus !== 'Mixed' && row.paymentMethod !== 'PayLater') ? (
+                                <div className="flex items-center gap-1 mt-0.5 pt-1 border-t border-current/10 text-[9px] font-bold opacity-70">
+                                  <AlertCircle className="w-3 h-3" />
+                                  <span>Awaiting</span>
+                                </div>
+                              ) : null}
+                            </div>
+                          </div>
+                        </td>
                         <td className="px-8 py-8 text-right">
                           <span className="text-lg font-black text-primary">₹{row.totalPrice?.toLocaleString('en-IN') || 0}</span>
                           {isBulk && (
@@ -720,10 +840,10 @@ const AdminOrders = () => {
                       </tr>
                       {isExpanded && (
                         <tr>
-                          <td colSpan="7" className="px-8 py-10 bg-gray-50/50 border-t border-gray-100">
+                          <td colSpan="8" className="px-8 py-10 bg-gray-50/50 border-t border-gray-100">
                             <div className="space-y-10 animate-in fade-in slide-in-from-top-4 duration-300">
                               {/* Customer Info + Summary Top Row */}
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+                              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-10">
                                 {/* Customer & Address */}
                                 <div className="space-y-4">
                                   <div className="flex items-center space-x-3 text-primary">
@@ -819,6 +939,64 @@ const AdminOrders = () => {
                                   </div>
                                 </div>
 
+                                {/* Payment Summary */}
+                                <div className="space-y-4">
+                                  <div className="flex items-center space-x-3 text-primary">
+                                    <CreditCard className="w-5 h-5 text-secondary" />
+                                    <h4 className="font-black uppercase tracking-widest text-[10px]">Payment Summary</h4>
+                                  </div>
+                                  <div className={`p-6 rounded-[2rem] border shadow-sm space-y-4 ${
+                                    row.paymentStatus === 'Paid'
+                                      ? 'bg-green-600/5 border-green-500/20'
+                                      : row.paymentMethod === 'PayLater'
+                                      ? 'bg-orange-500/5 border-orange-500/20'
+                                      : row.paymentStatus === 'Mixed'
+                                      ? 'bg-amber-500/5 border-amber-500/20'
+                                      : 'bg-red-500/5 border-red-500/20'
+                                  }`}>
+                                    <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border shadow-sm ${paymentConfig.bg} ${paymentConfig.color} ${paymentConfig.border}`}>
+                                      <PaymentIcon className="w-3.5 h-3.5" />
+                                      <span>{paymentConfig.label}</span>
+                                    </div>
+                                    <div className="space-y-1">
+                                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Payment Method</p>
+                                      <p className={`text-sm font-black ${paymentConfig.color}`}>
+                                        {row.paymentMethod === 'Razorpay' ? 'Razorpay (Online)' :
+                                         row.paymentMethod === 'PayLater' ? 'Pay Later — Outstanding' :
+                                         row.paymentMethod === 'Mixed' ? 'Mixed methods' :
+                                         'Not selected'}
+                                      </p>
+                                    </div>
+                                    {row.paymentTransactionId && row.paymentStatus === 'Paid' && (
+                                      <div className="space-y-1 pt-3 border-t border-gray-100">
+                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Transaction ID</p>
+                                        <p className="text-[11px] font-black text-gray-600 font-mono break-all">{row.paymentTransactionId}</p>
+                                      </div>
+                                    )}
+                                    {row.paymentStatus === 'Mixed' && (
+                                      <div className="space-y-1 pt-3 border-t border-gray-100">
+                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Paid Items</p>
+                                        <p className="text-sm font-black text-amber-600">
+                                          {row.paidItemsCount} of {row.totalItemsCount} paid
+                                        </p>
+                                        <div className="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                          <div 
+                                            className="h-full bg-amber-500 transition-all"
+                                            style={{ width: `${(row.paidItemsCount / row.totalItemsCount) * 100}%` }}
+                                          />
+                                        </div>
+                                      </div>
+                                    )}
+                                    <div className="pt-3 border-t border-gray-100">
+                                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Payable Amount</p>
+                                      <div className="flex items-center text-xl font-black text-primary">
+                                        <IndianRupee className="w-4 h-4 mr-1 text-secondary" />
+                                        <span>{row.totalPrice?.toLocaleString('en-IN')}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
                                 {/* Actions Panel */}
                                 <div className="space-y-4">
                                   <div className="flex items-center space-x-3 text-primary">
@@ -895,6 +1073,7 @@ const AdminOrders = () => {
                                           <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Pages × Copies</th>
                                           <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Units</th>
                                           <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Status</th>
+                                          <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Payment</th>
                                           <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-right">Amount</th>
                                           <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-right">Actions</th>
                                         </tr>
@@ -902,6 +1081,8 @@ const AdminOrders = () => {
                                       <tbody className="divide-y divide-gray-50">
                                         {items.map((item, idx) => {
                                           const itemConfig = getStatusConfig(item.status);
+                                          const itemPaymentConfig = getPaymentConfig(item.paymentStatus || 'Pending', item.paymentMethod);
+                                          const ItemPaymentIcon = itemPaymentConfig.icon;
                                           const units = (item.numberOfPages || 0) * (item.numberOfCopies || 0);
                                           return (
                                             <tr key={item.docId} className="hover:bg-gray-50/40 transition-colors">
@@ -947,11 +1128,22 @@ const AdminOrders = () => {
                                                   {item.status}
                                                 </span>
                                               </td>
+                                              <td className="px-6 py-5 text-center">
+                                                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border shadow-sm ${itemPaymentConfig.bg} ${itemPaymentConfig.color} ${itemPaymentConfig.border}`} title={itemPaymentConfig.description}>
+                                                  <ItemPaymentIcon className="w-3 h-3" />
+                                                  {itemPaymentConfig.label}
+                                                </span>
+                                              </td>
                                               <td className="px-6 py-5 text-right">
                                                 <div className="flex items-center justify-end text-xs font-black text-primary">
                                                   <IndianRupee className="w-3 h-3 mr-0.5" />
                                                   {item.price?.toLocaleString('en-IN') || 0}
                                                 </div>
+                                                {item.paymentTransactionId && item.paymentStatus === 'Paid' && (
+                                                  <div className="mt-1 text-[9px] font-mono font-bold text-gray-400 truncate max-w-[150px] ml-auto" title={`Txn: ${item.paymentTransactionId}`}>
+                                                    Txn: {item.paymentTransactionId.slice(0, 12)}…
+                                                  </div>
+                                                )}
                                               </td>
                                               <td className="px-6 py-5">
                                                 <div className="flex items-center justify-end space-x-2">

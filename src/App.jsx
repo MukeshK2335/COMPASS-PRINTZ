@@ -6,6 +6,7 @@ import Home from './pages/Home';
 import Print from './pages/Print';
 import Orders from './pages/Orders';
 import Cart from './pages/Cart';
+import Payment from './pages/Payment';
 import Contact from './pages/Contact';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -17,6 +18,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminOrders from './pages/AdminOrders';
 import AdminUploads from './pages/AdminUploads';
 import AdminCustomers from './pages/AdminCustomers';
+import AdminPricing from './pages/AdminPricing';
 
 // Firebase Auth
 import { auth, db } from './firebase';
@@ -96,7 +98,7 @@ function App() {
   }
 
   return (
-    <Router>
+    <Router basename={import.meta.env.BASE_URL}>
       <div className="flex flex-col min-h-screen">
         <Routes>
           <Route
@@ -132,6 +134,14 @@ function App() {
                         </PrivateRoute>
                       } 
                     />
+                    <Route 
+                      path="/payment" 
+                      element={
+                        <PrivateRoute isAuthenticated={isAuthenticated}>
+                          <Payment />
+                        </PrivateRoute>
+                      } 
+                    />
                     <Route path="/contact" element={<Contact />} />
                     <Route 
                       path="/login" 
@@ -164,6 +174,7 @@ function App() {
                     <Route path="orders" element={<AdminOrders />} />
                     <Route path="uploads" element={<AdminUploads />} />
                     <Route path="customers" element={<AdminCustomers />} />
+                    <Route path="pricing" element={<AdminPricing />} />
                   </Route>
                 </Routes>
               </ProtectedAdminRoute>

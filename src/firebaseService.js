@@ -117,6 +117,11 @@ export const createOrder = async (orderData) => {
     progress: 0,
     address: orderData.address || '',
     phone: orderData.phone || '',
+    paymentStatus: 'Pending',
+    paymentMethod: null,
+    paymentTransactionId: null,
+    isBulkOrder: false,
+    bulkOrderId: null,
     createdAt: serverTimestamp()
   };
 
@@ -340,7 +345,7 @@ export const checkoutCart = async (uid, address, phone) => {
 
       const orderDoc = {
         orderId,
-        bulkOrderId, // Link them together
+        bulkOrderId,
         userId: uid,
         colorOrBW: item.colorOrBW,
         paperSize: item.paperSize,
@@ -354,6 +359,10 @@ export const checkoutCart = async (uid, address, phone) => {
         progress: 0,
         address,
         phone,
+        paymentStatus: 'Pending',
+        paymentMethod: null,
+        paymentTransactionId: null,
+        isBulkOrder: true,
         createdAt: serverTimestamp()
       };
 
@@ -390,6 +399,51 @@ export const updateOrderStatus = async (userId, orderDocId, newStatus, progress,
     return { success: true };
   } catch (error) {
     console.error('Error updating order status:', error);
+    throw error;
+  }
+};
+
+export const updateOrderPayment = async (userId, orderDocId, paymentData) => {
+  if (!userId || !orderDocId) {
+    throw new Error('User ID and Order Doc ID are required');
+  }
+
+  try {
+    const orderRef = doc(db, 'users', userId, 'orders', orderDocId);
+    const updateData = {
+      ...paymentData,
+      updatedAt: serverTimestamp()
+    };
+    
+    await updateDoc(orderRef, updateData);
+    return { success: true };
+  } catch (error) {
+    console.error('Error updating order payment:', error);
+    throw error;
+  }
+};
+
+export const updateBulkOrderPayment = async (userId, bulkOrderId, paymentData) => {
+  if (!userId || !bulkOrderId) {
+    throw new Error('User ID and Bulk Order ID are required');
+  }
+
+  try {
+    const ordersRef = collection(db, 'users', userId, 'orders');
+    const q = query(ordersRef, where('bulkOrderId', '==', bulkOrderId));
+    const querySnapshot = await getDocs(q);
+
+    const updatePromises = querySnapshot.docs.map(doc => 
+      updateDoc(doc.ref, {
+        ...paymentData,
+        updatedAt: serverTimestamp()
+      })
+    );
+
+    await Promise.all(updatePromises);
+    return { success: true, count: querySnapshot.size };
+  } catch (error) {
+    console.error('Error updating bulk order payment:', error);
     throw error;
   }
 };
@@ -488,16 +542,96 @@ export const deleteUserAccount = async (uid) => {
   }
 };
 
-export const calculatePrice = (paperSize, colorOrBW, numberOfPages, numberOfCopies) => {
-  const prices = {
-    A4: { Color: 10, 'Black & White': 2 },
-    A3: { Color: 20, 'Black & White': 5 },
-    A2: { Color: 40, 'Black & White': 10 }
-  };
+export const DEFAULT_PRICING = {
+  A4: { Color: 10, 'Black & White': 2 },
+  A3: { Color: 20, 'Black & White': 5 },
+  A2: { Color: 40, 'Black & White': 10 }
+};
 
-  const pricePerPage = prices[paperSize]?.[colorOrBW] || 0;
-  const total = pricePerPage * numberOfPages * numberOfCopies;
-  
+export const SUPPORTED_PAPER_SIZES = ['A4', 'A3', 'A2'];
+export const SUPPORTED_PRINT_TYPES = ['Black & White', 'Color'];
+
+export const getPricingConfig = async () => {
+  try {
+    const docRef = doc(db, 'system', 'pricing');
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const data = snap.data();
+      const merged = { ...DEFAULT_PRICING };
+      for (const size of SUPPORTED_PAPER_SIZES) {
+        if (data && data[size]) {
+          merged[size] = {
+            ...DEFAULT_PRICING[size],
+            ...data[size]
+          };
+        }
+      }
+      return { success: true, pricing: merged, fromFirestore: true };
+    } else {
+      const setRef = doc(db, 'system', 'pricing');
+      const writeData = { ...DEFAULT_PRICING };
+      writeData.updatedAt = serverTimestamp();
+      try {
+        const { setDoc } = await import('firebase/firestore');
+        await setDoc(setRef, writeData);
+      } catch (e) {
+        console.warn('[getPricingConfig] seed setDoc failed, returning defaults anyway:', e.message || e);
+      }
+      return { success: true, pricing: DEFAULT_PRICING, fromFirestore: false, seeded: true };
+    }
+  } catch (error) {
+    console.error('[getPricingConfig] error, returning defaults:', error);
+    return { success: false, pricing: DEFAULT_PRICING, fromFirestore: false, error: error.message || String(error) };
+  }
+};
+
+export const updatePricingConfig = async (newPricing) => {
+  if (!newPricing || typeof newPricing !== 'object') {
+    throw new Error('Pricing config is required');
+  }
+
+  for (const size of SUPPORTED_PAPER_SIZES) {
+    for (const type of SUPPORTED_PRINT_TYPES) {
+      const v = newPricing?.[size]?.[type];
+      if (v === undefined || v === null || Number.isNaN(Number(v))) {
+        throw new Error(`Missing or invalid price for ${size} / ${type}`);
+      }
+      if (Number(v) < 0) {
+        throw new Error(`Price for ${size} / ${type} cannot be negative`);
+      }
+    }
+  }
+
+  try {
+    const docRef = doc(db, 'system', 'pricing');
+    const payload = {
+      A4: {
+        Color: Number(newPricing.A4.Color),
+        'Black & White': Number(newPricing.A4['Black & White'])
+      },
+      A3: {
+        Color: Number(newPricing.A3.Color),
+        'Black & White': Number(newPricing.A3['Black & White'])
+      },
+      A2: {
+        Color: Number(newPricing.A2.Color),
+        'Black & White': Number(newPricing.A2['Black & White'])
+      },
+      updatedAt: serverTimestamp()
+    };
+    const { setDoc } = await import('firebase/firestore');
+    await setDoc(docRef, payload);
+    return { success: true, pricing: payload };
+  } catch (error) {
+    console.error('[updatePricingConfig] error:', error);
+    throw error;
+  }
+};
+
+export const calculatePrice = (paperSize, colorOrBW, numberOfPages, numberOfCopies, pricingConfig) => {
+  const prices = pricingConfig || DEFAULT_PRICING;
+  const pricePerPage = prices[paperSize]?.[colorOrBW] ?? 0;
+  const total = pricePerPage * (Number(numberOfPages) || 0) * (Number(numberOfCopies) || 0);
   return total;
 };
 

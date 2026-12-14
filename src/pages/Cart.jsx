@@ -91,10 +91,28 @@ const Cart = () => {
     setCheckingOut(true);
     setError('');
     try {
+      const cartSnapshot = cartItems.map(item => ({
+        fileName: item.fileName,
+        paperSize: item.paperSize,
+        colorOrBW: item.colorOrBW,
+        numberOfCopies: item.numberOfCopies,
+        numberOfPages: item.numberOfPages,
+        price: item.price
+      }));
+
       const result = await checkoutCart(user.uid, address, phoneNumber);
       if (result.success) {
-        alert('Bulk order placed successfully!');
-        navigate('/orders');
+        navigate('/payment', {
+          state: {
+            orderId: result.bulkOrderId,
+            bulkOrderId: result.bulkOrderId,
+            isBulkOrder: true,
+            amount: totalAmount,
+            items: cartSnapshot,
+            address,
+            phone: phoneNumber
+          }
+        });
       }
     } catch (err) {
       console.error("Checkout error:", err);

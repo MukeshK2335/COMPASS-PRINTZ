@@ -6,7 +6,7 @@ import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash,
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { createOrder, validateOrderInput, calculatePrice, addToCart } from '../firebaseService';
+import { createOrder, validateOrderInput, calculatePrice, addToCart, getPricingConfig, DEFAULT_PRICING } from '../firebaseService';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -27,6 +27,8 @@ const Print = () => {
   const [error, setError] = useState('');
   const [detectingPages, setDetectingPages] = useState(false);
   const [autoDetectedPages, setAutoDetectedPages] = useState(null);
+  const [pricingConfig, setPricingConfig] = useState(DEFAULT_PRICING);
+  const [pricingLoading, setPricingLoading] = useState(true);
 
   const detectPageCount = useCallback(async (file) => {
     if (!file) {
@@ -75,6 +77,7 @@ const Print = () => {
   }, [detectPageCount]);
 
   useEffect(() => {
+    let cancelled = false;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
       if (user) {
@@ -90,10 +93,27 @@ const Print = () => {
         }
       }
     });
-    return () => unsubscribe();
+
+    (async () => {
+      setPricingLoading(true);
+      try {
+        const result = await getPricingConfig();
+        if (!cancelled) setPricingConfig(result.pricing || DEFAULT_PRICING);
+      } catch (err) {
+        console.error("Error fetching pricing config:", err);
+        if (!cancelled) setPricingConfig(DEFAULT_PRICING);
+      } finally {
+        if (!cancelled) setPricingLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
-  const totalPrice = calculatePrice(paperSize, printType, pages, copies);
+  const totalPrice = calculatePrice(paperSize, printType, pages, copies, pricingConfig);
 
   const handleAddToCart = async () => {
     setError('');
@@ -182,8 +202,26 @@ const Print = () => {
       const result = await createOrder(orderData);
       
       if (result.success) {
-        alert(`Order placed successfully! Order ID: ${result.orderId}`);
-        navigate('/orders');
+        navigate('/payment', {
+          state: {
+            orderId: result.orderId,
+            docId: result.docId,
+            isBulkOrder: false,
+            amount: result.price,
+            items: [
+              {
+                fileName: result.fileName,
+                paperSize: result.paperSize,
+                colorOrBW: result.colorOrBW,
+                numberOfCopies: result.numberOfCopies,
+                numberOfPages: result.numberOfPages,
+                price: result.price
+              }
+            ],
+            address: result.address,
+            phone: result.phone
+          }
+        });
       }
     } catch (err) {
       console.error("Error placing order: ", err);
@@ -416,6 +454,7 @@ const Print = () => {
                 printType={printType}
                 copies={copies}
                 pages={pages}
+                pricingConfig={pricingConfig}
               />
               
               <div className="space-y-4 mt-8">

@@ -1,21 +1,28 @@
-import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText, ChevronDown, ChevronUp, MapPin, ExternalLink, Phone } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText, ChevronDown, ChevronUp, MapPin, ExternalLink, Phone, CreditCard, Zap, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
-import { getUserOrders } from '../firebaseService';
+import { getUserOrders, updateOrderPayment, updateBulkOrderPayment } from '../firebaseService';
+
+const RAZORPAY_KEY_ID = 'YOUR_RAZORPAY_KEY_ID_HERE';
 
 const Orders = () => {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expandedOrder, setExpandedOrder] = useState(null);
+  const [user, setUser] = useState(null);
+  const [payingOrderId, setPayingOrderId] = useState(null);
+  const [processingPayment, setProcessingPayment] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      if (currentUser) {
         try {
-          const result = await getUserOrders(user.uid);
+          const result = await getUserOrders(currentUser.uid);
           setOrders(result.orders);
         } catch (err) {
           console.error("Error fetching orders: ", err);
@@ -33,7 +40,8 @@ const Orders = () => {
   const stats = [
     { label: 'Active Orders', value: orders.filter(o => o.status !== 'Delivered').length.toString(), icon: Clock, color: 'text-amber-500', bg: 'bg-amber-500/10' },
     { label: 'Completed', value: orders.filter(o => o.status === 'Delivered').length.toString(), icon: CheckCircle, color: 'text-green-500', bg: 'bg-green-500/10' },
-    { label: 'Total Spent', value: `₹${orders.reduce((acc, curr) => acc + curr.price, 0).toLocaleString('en-IN')}`, icon: TrendingUp, color: 'text-secondary', bg: 'bg-secondary/10' },
+    { label: 'Total Spent', value: `₹${orders.filter(o => o.paymentStatus === 'Paid').reduce((acc, curr) => acc + curr.price, 0).toLocaleString('en-IN')}`, icon: TrendingUp, color: 'text-secondary', bg: 'bg-secondary/10' },
+    { label: 'Pending Payment', value: orders.filter(o => o.paymentStatus !== 'Paid').length.toString(), icon: CreditCard, color: 'text-red-500', bg: 'bg-red-500/10' },
   ];
 
   const getStatusConfig = (status) => {
@@ -51,12 +59,140 @@ const Orders = () => {
     }
   };
 
+  const getPaymentConfig = (paymentStatus, paymentMethod) => {
+    if (paymentStatus === 'Paid') {
+      return {
+        color: 'text-green-600',
+        bg: 'bg-green-500/10',
+        border: 'border-green-500/20',
+        icon: CheckCircle,
+        label: paymentMethod === 'Razorpay' ? 'Paid via Razorpay' : 'Paid'
+      };
+    }
+    return {
+      color: 'text-red-600',
+      bg: 'bg-red-500/10',
+      border: 'border-red-500/20',
+      icon: Clock,
+      label: paymentMethod === 'PayLater' ? 'Pay Later' : 'Payment Pending'
+    };
+  };
+
   const formatDate = (date) => {
     if (!date) return 'Just now';
     if (date instanceof Date) {
       return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     }
     return 'Just now';
+  };
+
+  const handlePayNow = async (order) => {
+    if (!user || processingPayment) return;
+    setPayingOrderId(order.docId);
+    setProcessingPayment(true);
+    setError('');
+
+    const handlePaymentSuccess = async (transactionId, extraData = {}) => {
+      try {
+        const paymentData = {
+          paymentStatus: 'Paid',
+          paymentMethod: 'Razorpay',
+          paymentTransactionId: transactionId,
+          ...extraData
+        };
+        if (order.bulkOrderId) {
+          await updateBulkOrderPayment(user.uid, order.bulkOrderId, paymentData);
+          setOrders(prev => prev.map(o =>
+            o.bulkOrderId === order.bulkOrderId ? { ...o, ...paymentData } : o
+          ));
+        } else {
+          await updateOrderPayment(user.uid, order.docId, paymentData);
+          setOrders(prev => prev.map(o =>
+            o.docId === order.docId ? { ...o, ...paymentData } : o
+          ));
+        }
+        alert(`Payment successful! Transaction ID: ${transactionId}`);
+      } catch (err) {
+        console.error('Payment update error:', err);
+        alert('Payment successful but order update failed. Please contact support.');
+      } finally {
+        setPayingOrderId(null);
+        setProcessingPayment(false);
+      }
+    };
+
+    if (RAZORPAY_KEY_ID === 'YOUR_RAZORPAY_KEY_ID_HERE') {
+      try {
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const demoTxn = `TXN-DEMO-${Date.now()}`;
+        await handlePaymentSuccess(demoTxn);
+      } catch (err) {
+        console.error('Demo payment error:', err);
+        setPayingOrderId(null);
+        setProcessingPayment(false);
+        alert('Demo payment failed. Please try again.');
+      }
+      return;
+    }
+
+    try {
+      if (!window.Razorpay) {
+        throw new Error('Razorpay SDK not loaded. Please refresh and try again.');
+      }
+
+      let paymentAmount = order.price || 0;
+      if (order.bulkOrderId) {
+        paymentAmount = orders
+          .filter(o => o.bulkOrderId === order.bulkOrderId)
+          .reduce((s, o) => s + (o.price || 0), 0);
+      }
+
+      const amountInPaisa = Math.round(paymentAmount * 100);
+      const orderRef = order.bulkOrderId || order.orderId;
+
+      const options = {
+        key: RAZORPAY_KEY_ID,
+        amount: amountInPaisa,
+        currency: 'INR',
+        name: 'COMPASS PRINTZ',
+        description: order.bulkOrderId
+          ? `Bulk Print Order - ${order.bulkOrderId}`
+          : `Print Order - ${order.orderId}`,
+        handler: async (response) => {
+          await handlePaymentSuccess(response.razorpay_payment_id, {
+            razorpayOrderId: response.razorpay_order_id,
+            razorpaySignature: response.razorpay_signature
+          });
+        },
+        prefill: {
+          name: user.displayName || user.email || 'Customer',
+          email: user.email || '',
+          contact: order.phone || ''
+        },
+        theme: {
+          color: '#0a192f'
+        },
+        modal: {
+          ondismiss: () => {
+            setPayingOrderId(null);
+            setProcessingPayment(false);
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (response) => {
+        setPayingOrderId(null);
+        setProcessingPayment(false);
+        alert(response.error?.description || 'Payment failed. Please try again.');
+      });
+      rzp.open();
+    } catch (err) {
+      console.error('Razorpay error:', err);
+      setPayingOrderId(null);
+      setProcessingPayment(false);
+      alert(err.message || 'Failed to start payment');
+    }
   };
 
   return (
@@ -85,7 +221,7 @@ const Orders = () => {
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
           {stats.map((stat, i) => (
             <div key={i} className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center space-x-5">
               <div className={`${stat.bg} ${stat.color} p-4 rounded-2xl`}>
@@ -109,22 +245,19 @@ const Orders = () => {
           />
         </div>
 
+        {error && (
+          <div className="mb-10 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-600 font-bold text-center flex items-center justify-center gap-3">
+            <AlertCircle className="w-5 h-5" />
+            {error}
+          </div>
+        )}
+
         {/* Orders List */}
         <div className="space-y-8">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20 space-y-4">
               <Loader2 className="w-12 h-12 text-secondary animate-spin" />
               <p className="text-xl font-black text-primary animate-pulse">Loading your orders...</p>
-            </div>
-          ) : error ? (
-            <div className="bg-white rounded-[2.5rem] p-20 border border-gray-100 shadow-xl text-center space-y-6">
-              <p className="text-2xl font-black text-red-500">{error}</p>
-              <button 
-                onClick={() => window.location.reload()} 
-                className="btn-primary inline-flex py-4 px-10 text-lg"
-              >
-                Try Again
-              </button>
             </div>
           ) : orders.length === 0 ? (
             <div className="bg-white rounded-[2.5rem] p-20 border border-gray-100 shadow-xl text-center space-y-6">
@@ -143,7 +276,11 @@ const Orders = () => {
             orders.map((order) => {
               const config = getStatusConfig(order.status);
               const StatusIcon = config.icon;
+              const paymentConfig = getPaymentConfig(order.paymentStatus, order.paymentMethod);
+              const PaymentIcon = paymentConfig.icon;
               const isExpanded = expandedOrder === order.docId;
+              const isUnpaid = order.paymentStatus !== 'Paid';
+              const isPayingThis = payingOrderId === order.docId;
 
               return (
                 <div key={order.docId} className="group relative bg-white rounded-[2.5rem] border border-gray-100 shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden">
@@ -166,6 +303,16 @@ const Orders = () => {
                             <StatusIcon className="w-4 h-4" />
                             <span className="text-xs font-black uppercase tracking-widest">{config.label}</span>
                           </div>
+                          <div className={`${paymentConfig.bg} ${paymentConfig.color} ${paymentConfig.border} border px-5 py-2 rounded-xl flex items-center space-x-2`}>
+                            <PaymentIcon className="w-4 h-4" />
+                            <span className="text-xs font-black uppercase tracking-widest">{paymentConfig.label}</span>
+                          </div>
+                          {order.bulkOrderId && (
+                            <div className="bg-secondary/10 text-secondary border border-secondary/20 px-5 py-2 rounded-xl flex items-center space-x-2">
+                              <ShoppingBag className="w-4 h-4" />
+                              <span className="text-xs font-black uppercase tracking-widest">Cart Bundle</span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="space-y-4">
@@ -218,20 +365,38 @@ const Orders = () => {
                           </div>
                         </div>
 
-                        <div className="flex items-center space-x-4 w-full lg:w-auto pt-8 lg:pt-0">
+                        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-4 w-full lg:w-auto pt-8 lg:pt-0">
+                          {isUnpaid && (
+                            <button
+                              onClick={() => handlePayNow(order)}
+                              disabled={isPayingThis || processingPayment}
+                              className={`flex-1 lg:flex-none px-6 py-5 rounded-2xl font-black transition-all duration-300 flex items-center justify-center gap-3 group/pay ${
+                                isPayingThis || processingPayment
+                                  ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                  : 'bg-primary text-secondary hover:shadow-2xl hover:shadow-primary/20 hover:-translate-y-1'
+                              }`}
+                            >
+                              {isPayingThis ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                              ) : (
+                                <Zap className="w-5 h-5 group-hover/pay:scale-110 transition-transform" />
+                              )}
+                              <span>{isPayingThis ? 'Processing...' : 'Pay Now'}</span>
+                            </button>
+                          )}
                           {order.fileURL && (
                             <a 
                               href={order.fileURL} 
                               target="_blank" 
                               rel="noopener noreferrer"
-                              className="flex-1 lg:flex-none p-5 bg-gray-50 text-gray-400 rounded-2xl hover:bg-primary hover:text-white transition-all duration-300 shadow-sm group/btn"
+                              className="p-5 bg-gray-50 text-gray-400 rounded-2xl hover:bg-primary hover:text-white transition-all duration-300 shadow-sm group/btn flex items-center justify-center"
                             >
                               <Download className="w-6 h-6 group-hover/btn:scale-110 transition-transform" />
                             </a>
                           )}
                           <button 
                             onClick={() => setExpandedOrder(isExpanded ? null : order.docId)}
-                            className="flex-[3] lg:flex-none px-8 py-5 bg-secondary/10 text-secondary rounded-2xl hover:bg-secondary hover:text-primary font-black transition-all duration-300 flex items-center justify-center space-x-3 shadow-sm group/btn"
+                            className="flex-1 lg:flex-none px-8 py-5 bg-secondary/10 text-secondary rounded-2xl hover:bg-secondary hover:text-primary font-black transition-all duration-300 flex items-center justify-center space-x-3 shadow-sm group/btn"
                           >
                             <span>{isExpanded ? 'Hide Details' : 'View Details'}</span>
                             {isExpanded ? <ChevronUp className="w-6 h-6" /> : <ChevronDown className="w-6 h-6" />}
@@ -288,7 +453,6 @@ const Orders = () => {
                               </div>
                             </div>
 
-                            {/* Delivery Tracking Details inside View Details */}
                             {(order.deliveryId || order.deliveryProvider) && (
                               <div className="mt-6 pt-6 border-t border-gray-100">
                                 <div className="flex items-center space-x-3 mb-4">
@@ -314,15 +478,48 @@ const Orders = () => {
                               <IndianRupee className="w-5 h-5 text-secondary" />
                               <h4 className="font-black uppercase tracking-widest text-xs">Payment Summary</h4>
                             </div>
-                            <div className="bg-primary p-6 rounded-[2rem] text-white">
+                            <div className={`p-6 rounded-[2rem] ${
+                              order.paymentStatus === 'Paid'
+                                ? 'bg-green-600 text-white'
+                                : 'bg-primary text-white'
+                            }`}>
                               <div className="flex justify-between items-center mb-2">
                                 <span className="text-xs font-bold opacity-60">Status</span>
-                                <span className="text-xs font-black uppercase tracking-widest text-secondary">Paid</span>
+                                <div className="flex items-center gap-2">
+                                  {order.paymentStatus === 'Paid' ? (
+                                    <CheckCircle className="w-4 h-4 text-white/80" />
+                                  ) : (
+                                    <Clock className="w-4 h-4 text-secondary" />
+                                  )}
+                                  <span className={`text-xs font-black uppercase tracking-widest ${
+                                    order.paymentStatus === 'Paid' ? 'text-white/90' : 'text-secondary'
+                                  }`}>
+                                    {order.paymentStatus === 'Paid' ? 'Paid' : 'Pending'}
+                                  </span>
+                                </div>
                               </div>
                               <div className="flex justify-between items-center">
                                 <span className="text-xs font-bold opacity-60">Method</span>
-                                <span className="text-xs font-black uppercase tracking-widest">Online Payment</span>
+                                <span className="text-xs font-black uppercase tracking-widest">
+                                  {order.paymentMethod || 'Not Selected'}
+                                </span>
                               </div>
+                              {order.paymentTransactionId && (
+                                <div className="flex justify-between items-center mt-2 pt-2 border-t border-white/10">
+                                  <span className="text-xs font-bold opacity-60">Txn ID</span>
+                                  <span className="text-[10px] font-black text-white/80 font-mono truncate max-w-[140px]">
+                                    {order.paymentTransactionId}
+                                  </span>
+                                </div>
+                              )}
+                              {isUnpaid && (
+                                <div className="mt-4 pt-4 border-t border-white/10">
+                                  <div className="flex items-start gap-2 text-[11px] text-white/60 font-bold leading-relaxed">
+                                    <ShieldCheck className="w-4 h-4 text-secondary flex-shrink-0 mt-0.5" />
+                                    Click "Pay Now" above to complete payment securely via Razorpay
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>

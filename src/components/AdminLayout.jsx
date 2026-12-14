@@ -10,7 +10,8 @@ import {
   Search, 
   User as UserIcon,
   Menu,
-  X
+  X,
+  Tag
 } from 'lucide-react';
 import logo from '../assets/COMPASS PRINTZ.png';
 
@@ -28,6 +29,7 @@ const AdminLayout = () => {
     { name: 'Orders', icon: ShoppingBag, path: '/admin/orders' },
     { name: 'Uploads', icon: UploadCloud, path: '/admin/uploads' },
     { name: 'Customers', icon: Users, path: '/admin/customers' },
+    { name: 'Pricing', icon: Tag, path: '/admin/pricing' },
   ];
 
   return (

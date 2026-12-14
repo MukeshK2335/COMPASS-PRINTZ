@@ -1,19 +1,10 @@
 import { IndianRupee, Calculator, Info } from 'lucide-react';
+import { calculatePrice, DEFAULT_PRICING } from '../firebaseService';
 
-const PriceCalculator = ({ paperSize, printType, copies, pages = 1 }) => {
-  const calculatePrice = () => {
-    const prices = {
-      A4: { 'Black & White': 2, Color: 10 },
-      A3: { 'Black & White': 5, Color: 20 },
-      A2: { 'Black & White': 10, Color: 40 },
-    };
-
-    const pricePerCopy = (prices[paperSize]?.[printType] || 0) * pages;
-    const total = pricePerCopy * copies;
-    return total;
-  };
-
-  const totalPrice = calculatePrice();
+const PriceCalculator = ({ paperSize, printType, copies, pages = 1, pricingConfig }) => {
+  const activePricing = pricingConfig || DEFAULT_PRICING;
+  const pricePerPage = activePricing[paperSize]?.[printType] ?? 0;
+  const totalPrice = calculatePrice(paperSize, printType, pages, copies, activePricing);
 
   return (
     <div className="bg-primary rounded-[2.5rem] p-10 border border-primary-light shadow-2xl relative overflow-hidden group">
@@ -28,9 +19,9 @@ const PriceCalculator = ({ paperSize, printType, copies, pages = 1 }) => {
 
         <div className="space-y-6 mb-10">
           <div className="flex justify-between items-center">
-            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Paper Size ({paperSize})</span>
+            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Paper Size ({paperSize}) - Per Page</span>
             <span className="font-black text-white text-lg">
-              ₹{paperSize === 'A4' ? (printType === 'Black & White' ? 2 : 10) : paperSize === 'A3' ? (printType === 'Black & White' ? 5 : 20) : (printType === 'Black & White' ? 10 : 40)}
+              ₹{Number(pricePerPage).toLocaleString('en-IN')}
             </span>
           </div>
           <div className="flex justify-between items-center">

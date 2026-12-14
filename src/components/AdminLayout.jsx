@@ -11,7 +11,8 @@ import {
   User as UserIcon,
   Menu,
   X,
-  Tag
+  Tag,
+  BadgePercent
 } from 'lucide-react';
 import logo from '../assets/COMPASS PRINTZ.png';
 
@@ -30,6 +31,7 @@ const AdminLayout = () => {
     { name: 'Uploads', icon: UploadCloud, path: '/admin/uploads' },
     { name: 'Customers', icon: Users, path: '/admin/customers' },
     { name: 'Pricing', icon: Tag, path: '/admin/pricing' },
+    { name: 'Promo Codes', icon: BadgePercent, path: '/admin/promo-codes' },
   ];
 
   return (

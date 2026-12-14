@@ -684,11 +684,91 @@ export const calculatePrice = (
   return pricePerPage * (Number(numberOfPages) || 0) * (Number(numberOfCopies) || 0);
 };
 
+// Promo codes are stored in a single system doc: system/promoCodes
+const normalizePromoCode = (code) => String(code || '').trim().toUpperCase();
+
+const normalizeDiscount = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0 || n > 100) return null;
+  return Math.round(n * 100) / 100;
+};
+
+export const getPromoCodes = async () => {
+  try {
+    const docRef = doc(db, 'system', 'promoCodes');
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) return { success: true, codes: [] };
+    const data = snap.data();
+    const codes = Array.isArray(data?.codes) ? data.codes : [];
+    return { success: true, codes };
+  } catch (error) {
+    console.error('[getPromoCodes] error:', error);
+    return { success: false, codes: [], error: error.message || String(error) };
+  }
+};
+
+export const updatePromoCodes = async (codes) => {
+  if (!Array.isArray(codes)) {
+    throw new Error('Promo codes must be an array');
+  }
+
+  const seen = new Set();
+  const cleaned = codes.map((c) => {
+    const code = normalizePromoCode(c.code);
+    if (!code) throw new Error('Promo code cannot be empty');
+    if (seen.has(code)) throw new Error(`Duplicate promo code: ${code}`);
+    seen.add(code);
+
+    const discountPercentage = normalizeDiscount(c.discountPercentage);
+    if (discountPercentage === null) {
+      throw new Error(`Discount for ${code} must be between 1 and 100`);
+    }
+
+    return {
+      code,
+      discountPercentage,
+      active: c.active !== false,
+      createdAt: Number(c.createdAt) || Date.now()
+    };
+  });
+
+  try {
+    const docRef = doc(db, 'system', 'promoCodes');
+    const { setDoc } = await import('firebase/firestore');
+    await setDoc(docRef, { codes: cleaned, updatedAt: serverTimestamp() });
+    return { success: true, codes: cleaned };
+  } catch (error) {
+    console.error('[updatePromoCodes] error:', error);
+    throw error;
+  }
+};
+
+export const validatePromoCode = async (code) => {
+  const cleaned = normalizePromoCode(code);
+  if (!cleaned) return { valid: false, error: 'Enter a promo code' };
+
+  try {
+    const { codes } = await getPromoCodes();
+    const match = codes.find((c) => normalizePromoCode(c.code) === cleaned);
+    if (!match) return { valid: false, error: 'Invalid promo code' };
+    if (match.active === false) return { valid: false, error: 'This promo code is no longer active' };
+
+    const discountPercentage = Number(match.discountPercentage);
+    if (!Number.isFinite(discountPercentage) || discountPercentage <= 0) {
+      return { valid: false, error: 'This promo code has no discount' };
+    }
+
+    return { valid: true, code: normalizePromoCode(match.code), discountPercentage };
+  } catch (error) {
+    console.error('[validatePromoCode] error:', error);
+    return { valid: false, error: 'Could not verify promo code. Please try again.' };
+  }
+};
+
 export const deleteFileFromStorage = async (filePath) => {
   if (!filePath) {
     throw new Error('File path is required for deletion');
   }
-
   try {
     const storageRef = ref(storage, filePath);
     await deleteObject(storageRef);

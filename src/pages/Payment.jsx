@@ -13,7 +13,8 @@ import {
   ShoppingBag,
   FileText,
   Zap,
-  Calendar
+  Calendar,
+  BadgePercent
 } from 'lucide-react';
 import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -234,6 +235,8 @@ const Payment = () => {
   const displayAmount = orderData?.amount || initialAmount;
   const displayItems = orderData?.items || items;
   const displayOrderId = bulkOrderId || orderId || 'ORDER';
+  const promoCode = state.promoCode || null;
+  const discountAmount = Number(state.discountAmount) || 0;
 
   return (
     <div className="pt-24 pb-20 bg-gray-50 min-h-screen">
@@ -294,6 +297,12 @@ const Payment = () => {
                   <p className="text-sm font-bold text-white/50 mt-3">
                     Including all taxes and delivery charges
                   </p>
+                  {promoCode && discountAmount > 0 && (
+                    <p className="text-sm font-black text-secondary mt-2 inline-flex items-center gap-2">
+                      <BadgePercent className="w-4 h-4" />
+                      Promo {promoCode} applied · You save ₹{discountAmount.toLocaleString('en-IN')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3 pt-4">

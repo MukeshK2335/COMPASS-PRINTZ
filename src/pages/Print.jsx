@@ -2,11 +2,11 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FileUpload from '../components/FileUpload';
 import PriceCalculator from '../components/PriceCalculator';
-import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText, Loader2, MapPin, Phone, Sparkles } from 'lucide-react';
+import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash, FileText, Loader2, MapPin, Phone, Sparkles, BadgePercent, Ticket } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { createOrder, validateOrderInput, calculatePrice, addToCart, getPricingConfig, DEFAULT_PRICING, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES, getAvailableSheetTypes } from '../firebaseService';
+import { createOrder, validateOrderInput, calculatePrice, addToCart, getPricingConfig, validatePromoCode, DEFAULT_PRICING, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES, getAvailableSheetTypes } from '../firebaseService';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -30,6 +30,10 @@ const Print = () => {
   const [autoDetectedPages, setAutoDetectedPages] = useState(null);
   const [pricingConfig, setPricingConfig] = useState(DEFAULT_PRICING);
   const [pricingLoading, setPricingLoading] = useState(true);
+  const [promoInput, setPromoInput] = useState('');
+  const [promoError, setPromoError] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState(null);
 
   const detectPageCount = useCallback(async (file) => {
     if (!file) {
@@ -126,6 +130,41 @@ const Print = () => {
   }, [availableSheetTypes, sheetType]);
 
   const totalPrice = calculatePrice(paperSize, printType, pages, copies, pricingConfig, sheetType);
+  const discountAmount = appliedPromo
+    ? Math.round((totalPrice * appliedPromo.discountPercentage) / 100)
+    : 0;
+  const payableAmount = Math.max(0, totalPrice - discountAmount);
+
+  const handleApplyPromo = async () => {
+    const code = promoInput.trim();
+    if (!code) {
+      setPromoError('Enter a promo code');
+      return;
+    }
+    setApplyingPromo(true);
+    setPromoError('');
+    try {
+      const result = await validatePromoCode(code);
+      if (!result.valid) {
+        setAppliedPromo(null);
+        setPromoError(result.error || 'Invalid promo code');
+        return;
+      }
+      setAppliedPromo({ code: result.code, discountPercentage: result.discountPercentage });
+      setPromoInput(result.code);
+    } catch (err) {
+      console.error('Error applying promo code:', err);
+      setPromoError('Could not verify promo code');
+    } finally {
+      setApplyingPromo(false);
+    }
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoInput('');
+    setPromoError('');
+  };
 
   const handleAddToCart = async () => {
     setError('');
@@ -221,7 +260,10 @@ const Print = () => {
             orderId: result.orderId,
             docId: result.docId,
             isBulkOrder: false,
-            amount: result.price,
+            amount: payableAmount,
+            originalAmount: totalPrice,
+            discountAmount,
+            promoCode: appliedPromo?.code || null,
             items: [
               {
                 fileName: result.fileName,
@@ -503,7 +545,83 @@ const Print = () => {
                 pages={pages}
                 pricingConfig={pricingConfig}
               />
-              
+
+              {/* Promo Code */}
+              <div className="card p-6 bg-white border border-gray-100 shadow-sm mt-8">
+                <label className="text-xs font-black text-gray-500 flex items-center space-x-2 uppercase tracking-[0.2em] mb-3">
+                  <BadgePercent className="w-4 h-4 text-secondary" />
+                  <span>Promo Code</span>
+                </label>
+
+                {appliedPromo ? (
+                  <div className="flex items-center justify-between p-4 rounded-2xl bg-green-50 border-2 border-green-100">
+                    <div className="flex items-center gap-3">
+                      <Ticket className="w-5 h-5 text-green-600" />
+                      <div>
+                        <p className="font-black text-green-700 tracking-wide">{appliedPromo.code}</p>
+                        <p className="text-xs font-bold text-green-600">{appliedPromo.discountPercentage}% off applied</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemovePromo}
+                      className="text-green-600 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-3">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyPromo(); } }}
+                      placeholder="Enter promo code"
+                      className="flex-1 h-14 px-6 rounded-2xl border-2 border-gray-100 font-black uppercase tracking-wide focus:border-secondary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      disabled={applyingPromo}
+                      className="px-6 h-14 rounded-2xl bg-primary text-secondary font-black text-sm hover:-translate-y-0.5 transition-all disabled:opacity-60 flex items-center gap-2"
+                    >
+                      {applyingPromo ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Apply'}
+                    </button>
+                  </div>
+                )}
+
+                {promoError && (
+                  <p className="mt-3 text-sm font-bold text-red-500">{promoError}</p>
+                )}
+
+                {discountAmount > 0 && (
+                  <div className="mt-4 pt-4 border-t border-gray-100 space-y-2">
+                    <div className="flex justify-between items-center text-sm font-bold text-gray-400">
+                      <span className="uppercase tracking-widest">Subtotal</span>
+                      <span className="flex items-center">
+                        <IndianRupee className="w-4 h-4" />
+                        {totalPrice.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm font-black text-green-600">
+                      <span className="uppercase tracking-widest">Discount ({appliedPromo.discountPercentage}%)</span>
+                      <span className="flex items-center gap-1">
+                        - <IndianRupee className="w-4 h-4" />
+                        {discountAmount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="font-black text-primary uppercase tracking-widest">Total Payable</span>
+                      <span className="text-2xl font-black text-primary flex items-center">
+                        <IndianRupee className="w-5 h-5 text-secondary" />
+                        {payableAmount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-4 mt-8">
                 <button
                   onClick={handleAddToCart}

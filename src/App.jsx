@@ -19,6 +19,7 @@ import AdminOrders from './pages/AdminOrders';
 import AdminUploads from './pages/AdminUploads';
 import AdminCustomers from './pages/AdminCustomers';
 import AdminPricing from './pages/AdminPricing';
+import AdminPromoCodes from './pages/AdminPromoCodes';
 
 // Firebase Auth
 import { auth, db } from './firebase';
@@ -175,6 +176,7 @@ function App() {
                     <Route path="uploads" element={<AdminUploads />} />
                     <Route path="customers" element={<AdminCustomers />} />
                     <Route path="pricing" element={<AdminPricing />} />
+                    <Route path="promo-codes" element={<AdminPromoCodes />} />
                   </Route>
                 </Routes>
               </ProtectedAdminRoute>

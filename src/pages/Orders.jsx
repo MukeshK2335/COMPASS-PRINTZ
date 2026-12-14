@@ -1,4 +1,4 @@
-import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText, ChevronDown, ChevronUp, MapPin, ExternalLink, Phone, CreditCard, Zap, AlertCircle, ShieldCheck } from 'lucide-react';
+import { IndianRupee, Clock, Package, CheckCircle, Truck, ArrowRight, Download, Filter, Search, Plus, TrendingUp, ShoppingBag, Calendar, Loader2, FileText, ChevronDown, ChevronUp, MapPin, ExternalLink, Phone, CreditCard, Zap, AlertCircle, ShieldCheck, Layers } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { auth } from '../firebase';
@@ -325,6 +325,7 @@ const Orders = () => {
                             {[
                               { label: 'Paper Size', value: order.paperSize, icon: Package },
                               { label: 'Print Type', value: order.colorOrBW, icon: Filter },
+                              { label: 'Sheet Type', value: order.sheetType || 'Plain', icon: Layers },
                               { label: 'Quantity', value: `${order.numberOfCopies} Copies`, icon: Plus },
                               { label: 'Pages', value: `${order.numberOfPages} Pages`, icon: FileText }
                             ].map((spec, i) => (

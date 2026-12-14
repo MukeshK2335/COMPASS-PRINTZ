@@ -71,6 +71,7 @@ export const createOrder = async (orderData) => {
     uid, 
     colorOrBW, 
     paperSize, 
+    sheetType = 'Plain', 
     numberOfPages, 
     numberOfCopies, 
     price, 
@@ -107,6 +108,7 @@ export const createOrder = async (orderData) => {
     userId: uid,
     colorOrBW,
     paperSize,
+    sheetType,
     numberOfPages: parseInt(numberOfPages),
     numberOfCopies: parseInt(numberOfCopies),
     price: parseFloat(price),
@@ -220,6 +222,7 @@ export const addToCart = async (cartItem) => {
     uid, 
     colorOrBW, 
     paperSize, 
+    sheetType = 'Plain', 
     numberOfPages, 
     numberOfCopies, 
     price, 
@@ -253,6 +256,7 @@ export const addToCart = async (cartItem) => {
     cartId,
     colorOrBW,
     paperSize,
+    sheetType,
     numberOfPages: parseInt(numberOfPages),
     numberOfCopies: parseInt(numberOfCopies),
     price: parseFloat(price),
@@ -349,6 +353,7 @@ export const checkoutCart = async (uid, address, phone) => {
         userId: uid,
         colorOrBW: item.colorOrBW,
         paperSize: item.paperSize,
+        sheetType: item.sheetType || 'Plain',
         numberOfPages: item.numberOfPages,
         numberOfCopies: item.numberOfCopies,
         price: item.price,
@@ -463,6 +468,10 @@ export const validateOrderInput = (orderData) => {
     errors.push('Paper size is required');
   }
 
+  if (!orderData.sheetType) {
+    errors.push('Sheet type (Plain, Matte or Gloss) is required');
+  }
+
   if (!orderData.numberOfPages || orderData.numberOfPages < 1) {
     errors.push('Number of pages must be at least 1');
   }
@@ -542,46 +551,88 @@ export const deleteUserAccount = async (uid) => {
   }
 };
 
+// Per-page pricing model: size -> print type -> sheet type -> price.
+// Matte/Gloss are only defined for A1/A2/A3, so A0/A4 only offer Plain.
 export const DEFAULT_PRICING = {
-  A4: { Color: 10, 'Black & White': 2 },
-  A3: { Color: 20, 'Black & White': 5 },
-  A2: { Color: 40, 'Black & White': 10 }
+  A0: {
+    Color: { Plain: 230 },
+    'Black & White': { Plain: 160 }
+  },
+  A1: {
+    Color: { Plain: 135, Matte: 210, Gloss: 480 },
+    'Black & White': { Plain: 85, Matte: 160, Gloss: 400 }
+  },
+  A2: {
+    Color: { Plain: 85, Matte: 160, Gloss: 320 },
+    'Black & White': { Plain: 65, Matte: 130, Gloss: 250 }
+  },
+  A3: {
+    Color: { Plain: 30, Matte: 50, Gloss: 80 },
+    'Black & White': { Plain: 20, Matte: 50, Gloss: 60 }
+  },
+  A4: {
+    Color: { Plain: 10 },
+    'Black & White': { Plain: 8 }
+  }
 };
 
-export const SUPPORTED_PAPER_SIZES = ['A4', 'A3', 'A2'];
+export const SUPPORTED_PAPER_SIZES = ['A0', 'A1', 'A2', 'A3', 'A4'];
 export const SUPPORTED_PRINT_TYPES = ['Black & White', 'Color'];
+export const SUPPORTED_SHEET_TYPES = ['Plain', 'Matte', 'Gloss'];
+
+// A combo is "available" when the default config defines a price for it.
+// Availability is fixed by the chart, so it is not editable from the admin panel.
+export const isSheetTypeAvailable = (paperSize, colorOrBW, sheetType) =>
+  DEFAULT_PRICING?.[paperSize]?.[colorOrBW]?.[sheetType] !== undefined;
+
+export const getAvailableSheetTypes = (paperSize, colorOrBW) =>
+  SUPPORTED_SHEET_TYPES.filter((sheet) => isSheetTypeAvailable(paperSize, colorOrBW, sheet));
+
+export const getPerPageRate = (paperSize, colorOrBW, sheetType = 'Plain', pricingConfig) => {
+  const prices = pricingConfig || DEFAULT_PRICING;
+  return prices?.[paperSize]?.[colorOrBW]?.[sheetType] ?? 0;
+};
+
+const cloneDefaults = () => JSON.parse(JSON.stringify(DEFAULT_PRICING));
+
+const mergePricing = (data) => {
+  const merged = cloneDefaults();
+  if (!data) return merged;
+  for (const size of SUPPORTED_PAPER_SIZES) {
+    for (const color of SUPPORTED_PRINT_TYPES) {
+      const storedSheets = data?.[size]?.[color];
+      if (!storedSheets || typeof storedSheets !== 'object') continue;
+      for (const sheet of SUPPORTED_SHEET_TYPES) {
+        // Only override combos that exist in the defaults (i.e. available)
+        if (merged[size][color][sheet] === undefined) continue;
+        const value = Number(storedSheets[sheet]);
+        if (Number.isFinite(value)) merged[size][color][sheet] = value;
+      }
+    }
+  }
+  return merged;
+};
 
 export const getPricingConfig = async () => {
   try {
     const docRef = doc(db, 'system', 'pricing');
     const snap = await getDoc(docRef);
     if (snap.exists()) {
-      const data = snap.data();
-      const merged = { ...DEFAULT_PRICING };
-      for (const size of SUPPORTED_PAPER_SIZES) {
-        if (data && data[size]) {
-          merged[size] = {
-            ...DEFAULT_PRICING[size],
-            ...data[size]
-          };
-        }
-      }
-      return { success: true, pricing: merged, fromFirestore: true };
-    } else {
-      const setRef = doc(db, 'system', 'pricing');
-      const writeData = { ...DEFAULT_PRICING };
-      writeData.updatedAt = serverTimestamp();
-      try {
-        const { setDoc } = await import('firebase/firestore');
-        await setDoc(setRef, writeData);
-      } catch (e) {
-        console.warn('[getPricingConfig] seed setDoc failed, returning defaults anyway:', e.message || e);
-      }
-      return { success: true, pricing: DEFAULT_PRICING, fromFirestore: false, seeded: true };
+      return { success: true, pricing: mergePricing(snap.data()), fromFirestore: true };
     }
+    const setRef = doc(db, 'system', 'pricing');
+    const writeData = cloneDefaults();
+    writeData.updatedAt = serverTimestamp();
+    try {
+      const { setDoc } = await import('firebase/firestore');
+      await setDoc(setRef, writeData);
+    } catch (e) {
+      console.warn('[getPricingConfig] seed setDoc failed, returning defaults anyway:', e.message || e);
+    }
+    return { success: true, pricing: cloneDefaults(), fromFirestore: false, seeded: true };
   } catch (error) {
     console.error('[getPricingConfig] error, returning defaults:', error);
-    return { success: false, pricing: DEFAULT_PRICING, fromFirestore: false, error: error.message || String(error) };
+    return { success: false, pricing: cloneDefaults(), fromFirestore: false, error: error.message || String(error) };
   }
 };
 
@@ -590,35 +641,28 @@ export const updatePricingConfig = async (newPricing) => {
     throw new Error('Pricing config is required');
   }
 
+  const payload = {};
   for (const size of SUPPORTED_PAPER_SIZES) {
-    for (const type of SUPPORTED_PRINT_TYPES) {
-      const v = newPricing?.[size]?.[type];
-      if (v === undefined || v === null || Number.isNaN(Number(v))) {
-        throw new Error(`Missing or invalid price for ${size} / ${type}`);
-      }
-      if (Number(v) < 0) {
-        throw new Error(`Price for ${size} / ${type} cannot be negative`);
+    payload[size] = {};
+    for (const color of SUPPORTED_PRINT_TYPES) {
+      payload[size][color] = {};
+      for (const sheet of SUPPORTED_SHEET_TYPES) {
+        if (!isSheetTypeAvailable(size, color, sheet)) continue;
+        const value = newPricing?.[size]?.[color]?.[sheet];
+        if (value === undefined || value === null || Number.isNaN(Number(value))) {
+          throw new Error(`Missing or invalid price for ${size} / ${color} / ${sheet}`);
+        }
+        if (Number(value) < 0) {
+          throw new Error(`Price for ${size} / ${color} / ${sheet} cannot be negative`);
+        }
+        payload[size][color][sheet] = Number(value);
       }
     }
   }
 
   try {
     const docRef = doc(db, 'system', 'pricing');
-    const payload = {
-      A4: {
-        Color: Number(newPricing.A4.Color),
-        'Black & White': Number(newPricing.A4['Black & White'])
-      },
-      A3: {
-        Color: Number(newPricing.A3.Color),
-        'Black & White': Number(newPricing.A3['Black & White'])
-      },
-      A2: {
-        Color: Number(newPricing.A2.Color),
-        'Black & White': Number(newPricing.A2['Black & White'])
-      },
-      updatedAt: serverTimestamp()
-    };
+    payload.updatedAt = serverTimestamp();
     const { setDoc } = await import('firebase/firestore');
     await setDoc(docRef, payload);
     return { success: true, pricing: payload };
@@ -628,11 +672,16 @@ export const updatePricingConfig = async (newPricing) => {
   }
 };
 
-export const calculatePrice = (paperSize, colorOrBW, numberOfPages, numberOfCopies, pricingConfig) => {
-  const prices = pricingConfig || DEFAULT_PRICING;
-  const pricePerPage = prices[paperSize]?.[colorOrBW] ?? 0;
-  const total = pricePerPage * (Number(numberOfPages) || 0) * (Number(numberOfCopies) || 0);
-  return total;
+export const calculatePrice = (
+  paperSize,
+  colorOrBW,
+  numberOfPages,
+  numberOfCopies,
+  pricingConfig,
+  sheetType = 'Plain'
+) => {
+  const pricePerPage = getPerPageRate(paperSize, colorOrBW, sheetType, pricingConfig);
+  return pricePerPage * (Number(numberOfPages) || 0) * (Number(numberOfCopies) || 0);
 };
 
 export const deleteFileFromStorage = async (filePath) => {

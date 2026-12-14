@@ -95,6 +95,7 @@ const Cart = () => {
         fileName: item.fileName,
         paperSize: item.paperSize,
         colorOrBW: item.colorOrBW,
+        sheetType: item.sheetType || 'Plain',
         numberOfCopies: item.numberOfCopies,
         numberOfPages: item.numberOfPages,
         price: item.price
@@ -212,7 +213,7 @@ const Cart = () => {
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
                           <div className="space-y-1">
                             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Paper Size</span>
                             <p className="font-black text-primary flex items-center gap-2">
@@ -223,6 +224,12 @@ const Cart = () => {
                             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Type</span>
                             <p className="font-black text-primary flex items-center gap-2">
                               <Settings className="w-4 h-4 text-secondary" /> {item.colorOrBW}
+                            </p>
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Sheet</span>
+                            <p className="font-black text-primary flex items-center gap-2">
+                              <Layers className="w-4 h-4 text-secondary" /> {item.sheetType || 'Plain'}
                             </p>
                           </div>
                           <div className="space-y-1">

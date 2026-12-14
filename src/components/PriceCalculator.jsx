@@ -1,10 +1,9 @@
 import { IndianRupee, Calculator, Info } from 'lucide-react';
-import { calculatePrice, DEFAULT_PRICING } from '../firebaseService';
+import { calculatePrice, getPerPageRate } from '../firebaseService';
 
-const PriceCalculator = ({ paperSize, printType, copies, pages = 1, pricingConfig }) => {
-  const activePricing = pricingConfig || DEFAULT_PRICING;
-  const pricePerPage = activePricing[paperSize]?.[printType] ?? 0;
-  const totalPrice = calculatePrice(paperSize, printType, pages, copies, activePricing);
+const PriceCalculator = ({ paperSize, printType, sheetType = 'Plain', copies, pages = 1, pricingConfig }) => {
+  const pricePerPage = getPerPageRate(paperSize, printType, sheetType, pricingConfig);
+  const totalPrice = calculatePrice(paperSize, printType, pages, copies, pricingConfig, sheetType);
 
   return (
     <div className="bg-primary rounded-[2.5rem] p-10 border border-primary-light shadow-2xl relative overflow-hidden group">
@@ -23,6 +22,10 @@ const PriceCalculator = ({ paperSize, printType, copies, pages = 1, pricingConfi
             <span className="font-black text-white text-lg">
               ₹{Number(pricePerPage).toLocaleString('en-IN')}
             </span>
+          </div>
+          <div className="flex justify-between items-center">
+            <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Sheet Type</span>
+            <span className="font-black text-white text-lg">{sheetType}</span>
           </div>
           <div className="flex justify-between items-center">
             <span className="text-gray-400 font-bold uppercase tracking-widest text-xs">Print Type</span>

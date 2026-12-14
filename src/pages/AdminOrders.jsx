@@ -749,7 +749,7 @@ const AdminOrders = () => {
                             ) : (
                               <>
                                 <span className="px-3 py-1 bg-gray-50 text-[10px] font-black text-gray-500 uppercase tracking-widest rounded-lg border border-gray-100">
-                                  {firstItem.paperSize} • {firstItem.colorOrBW}
+                                  {firstItem.paperSize} • {firstItem.colorOrBW} • {firstItem.sheetType || 'Plain'}
                                 </span>
                                 <span className="text-[10px] font-bold text-gray-400">{firstItem.numberOfCopies} Copies • {firstItem.numberOfPages} Pages</span>
                               </>
@@ -1108,7 +1108,7 @@ const AdminOrders = () => {
                                               </td>
                                               <td className="px-6 py-5 text-center">
                                                 <span className="inline-block px-2.5 py-1 bg-gray-50 text-[10px] font-black text-gray-600 uppercase tracking-wider rounded-md border border-gray-100 whitespace-nowrap">
-                                                  {item.paperSize} • {item.colorOrBW}
+                                                  {item.paperSize} • {item.colorOrBW} • {item.sheetType || 'Plain'}
                                                 </span>
                                               </td>
                                               <td className="px-6 py-5 text-center">

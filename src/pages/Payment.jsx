@@ -328,7 +328,7 @@ const Payment = () => {
                             {item.fileName || `Document ${idx + 1}`}
                           </p>
                           <p className="text-xs font-bold text-gray-400 mt-1">
-                            {item.paperSize} · {item.colorOrBW} · {item.numberOfCopies} Copies · {item.numberOfPages} Pages
+                            {item.paperSize} · {item.colorOrBW} · {item.sheetType || 'Plain'} · {item.numberOfCopies} Copies · {item.numberOfPages} Pages
                           </p>
                         </div>
                       </div>

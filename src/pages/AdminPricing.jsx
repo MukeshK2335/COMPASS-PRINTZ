@@ -1,33 +1,37 @@
 import { useState, useEffect, useMemo } from 'react';
-import { 
-  IndianRupee, 
-  Tag, 
-  Save, 
-  RefreshCw, 
-  Loader2, 
-  CheckCircle2, 
+import {
+  IndianRupee,
+  Tag,
+  Save,
+  RefreshCw,
+  Loader2,
+  CheckCircle2,
   AlertTriangle,
   Calculator,
   Sparkles,
   FileText,
   Copy,
   MonitorPlay,
-  ShieldAlert,
-  Code2,
-  ChevronDown,
-  ChevronUp
+  Layers
 } from 'lucide-react';
-import { 
-  DEFAULT_PRICING, 
-  SUPPORTED_PAPER_SIZES, 
-  SUPPORTED_PRINT_TYPES, 
-  getPricingConfig, 
+import {
+  DEFAULT_PRICING,
+  SUPPORTED_PAPER_SIZES,
+  SUPPORTED_PRINT_TYPES,
+  SUPPORTED_SHEET_TYPES,
+  getPricingConfig,
   updatePricingConfig,
-  calculatePrice 
+  calculatePrice,
+  getPerPageRate,
+  getAvailableSheetTypes,
+  isSheetTypeAvailable
 } from '../firebaseService';
 
 const clonePricing = (p) => JSON.parse(JSON.stringify(p));
-const isSamePricing = (a, b) => JSON.stringify({...a, updatedAt: undefined}) === JSON.stringify({...b, updatedAt: undefined});
+const isSamePricing = (a, b) => JSON.stringify({ ...a, updatedAt: undefined }) === JSON.stringify({ ...b, updatedAt: undefined });
+
+const PRINT_TYPE_ORDER = ['Color', 'Black & White'];
+const SHEET_GSM = { Plain: '110 GSM', Matte: '290 GSM', Gloss: '280 GSM' };
 
 const AdminPricing = () => {
   const [pricing, setPricing] = useState(clonePricing(DEFAULT_PRICING));
@@ -38,26 +42,12 @@ const AdminPricing = () => {
   const [saveError, setSaveError] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState(null);
-  const [showRulesFix, setShowRulesFix] = useState(false);
-
-  const isPermissionError = (errMsg) => {
-    if (!errMsg) return false;
-    const s = String(errMsg).toLowerCase();
-    return (
-      s.includes('permission') ||
-      s.includes('insufficient') ||
-      s.includes('missing or') ||
-      s.includes('unauthorized') ||
-      s.includes('denied') ||
-      s.includes('permission-denied') ||
-      s.includes('permission_denied')
-    );
-  };
 
   const [demoPages, setDemoPages] = useState(10);
   const [demoCopies, setDemoCopies] = useState(2);
   const [demoSize, setDemoSize] = useState('A4');
   const [demoType, setDemoType] = useState('Black & White');
+  const [demoSheet, setDemoSheet] = useState('Plain');
 
   const dirty = useMemo(() => !isSamePricing(pricing, originalPricing), [pricing, originalPricing]);
 
@@ -84,7 +74,7 @@ const AdminPricing = () => {
     loadPricing();
   }, []);
 
-  const handleChange = (size, type, value) => {
+  const handleChange = (size, type, sheet, value) => {
     setSaveError(null);
     setSaveSuccess(false);
     const raw = (value === '' || value === null || value === undefined) ? '' : String(value).replace(/[^0-9.]/g, '');
@@ -92,7 +82,10 @@ const AdminPricing = () => {
       ...prev,
       [size]: {
         ...prev[size],
-        [type]: (raw === '' ? 0 : Number(raw))
+        [type]: {
+          ...prev[size]?.[type],
+          [sheet]: (raw === '' ? 0 : Number(raw))
+        }
       }
     }));
   };
@@ -104,7 +97,7 @@ const AdminPricing = () => {
   };
 
   const resetToDefaults = async () => {
-    if (!window.confirm('Reset all paper size & color prices back to the original defaults?')) return;
+    if (!window.confirm('Reset all paper size, print type & sheet type prices back to the original defaults?')) return;
     const def = clonePricing(DEFAULT_PRICING);
     setPricing(def);
     setSaveError(null);
@@ -143,24 +136,35 @@ const AdminPricing = () => {
 
   const sampleRows = useMemo(() => {
     return [
-      { size: 'A4', type: 'Black & White', title: 'A4 Report (B&W)', pages: 20, copies: 1 },
-      { size: 'A4', type: 'Color', title: 'A4 Brochure (Color)', pages: 8, copies: 5 },
-      { size: 'A3', type: 'Black & White', title: 'A3 Blueprint (B&W)', pages: 4, copies: 2 },
-      { size: 'A3', type: 'Color', title: 'A3 Poster (Color)', pages: 1, copies: 10 },
-      { size: 'A2', type: 'Color', title: 'A2 Large Poster', pages: 1, copies: 5 }
+      { size: 'A4', type: 'Black & White', sheet: 'Plain', title: 'A4 Report (B&W)', pages: 20, copies: 1 },
+      { size: 'A4', type: 'Color', sheet: 'Plain', title: 'A4 Brochure (Color)', pages: 8, copies: 5 },
+      { size: 'A3', type: 'Color', sheet: 'Matte', title: 'A3 Poster (Matte)', pages: 1, copies: 10 },
+      { size: 'A1', type: 'Color', sheet: 'Gloss', title: 'A1 Gloss Print (Color)', pages: 1, copies: 2 },
+      { size: 'A2', type: 'Black & White', sheet: 'Plain', title: 'A2 Blueprint (B&W)', pages: 1, copies: 5 }
     ].map(r => ({
       ...r,
-      perPage: pricing[r.size]?.[r.type] ?? 0,
-      total: calculatePrice(r.size, r.type, r.pages, r.copies, pricing)
+      perPage: getPerPageRate(r.size, r.type, r.sheet, pricing),
+      total: calculatePrice(r.size, r.type, r.pages, r.copies, pricing, r.sheet)
     }));
   }, [pricing]);
 
+  const availableDemoSheets = useMemo(() => getAvailableSheetTypes(demoSize, demoType), [demoSize, demoType]);
+
+  useEffect(() => {
+    if (!availableDemoSheets.includes(demoSheet) && availableDemoSheets.length > 0) {
+      setDemoSheet(availableDemoSheets[0]);
+    }
+  }, [availableDemoSheets, demoSheet]);
+
   const demoTotal = useMemo(
-    () => calculatePrice(demoSize, demoType, demoPages, demoCopies, pricing),
-    [demoSize, demoType, demoPages, demoCopies, pricing]
+    () => calculatePrice(demoSize, demoType, demoPages, demoCopies, pricing, demoSheet),
+    [demoSize, demoType, demoSheet, demoPages, demoCopies, pricing]
   );
 
-  const demoPerPage = useMemo(() => pricing[demoSize]?.[demoType] ?? 0, [demoSize, demoType, pricing]);
+  const demoPerPage = useMemo(
+    () => getPerPageRate(demoSize, demoType, demoSheet, pricing),
+    [demoSize, demoType, demoSheet, pricing]
+  );
 
   return (
     <div className="space-y-10">
@@ -173,7 +177,7 @@ const AdminPricing = () => {
             <div>
               <h1 className="text-3xl font-black text-primary tracking-tight">Pricing Configuration</h1>
               <p className="text-sm font-bold text-gray-400 mt-1">
-                Set per-page price for each paper size and print type. Changes are reflected immediately when customers place new orders.
+                Set per-page price for each paper size, print type and sheet type. Changes are reflected immediately when customers place new orders.
               </p>
             </div>
           </div>
@@ -283,100 +287,123 @@ const AdminPricing = () => {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full border-collapse min-w-[720px]">
                 <thead>
-                  <tr className="bg-gray-50/70">
-                    <th className="px-8 py-5 text-left text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">Paper Size</th>
-                    {SUPPORTED_PRINT_TYPES.map(t => (
-                      <th key={t} className="px-8 py-5 text-center text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
-                        {t} (per page)
+                  <tr className="bg-primary text-white">
+                    <th
+                      rowSpan={2}
+                      className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-[0.2em] align-middle border-r border-white/10"
+                    >
+                      Sheet Type
+                    </th>
+                    {PRINT_TYPE_ORDER.map(type => (
+                      <th
+                        key={type}
+                        colSpan={SUPPORTED_PAPER_SIZES.length}
+                        className="px-4 py-3 text-center text-[11px] font-black uppercase tracking-[0.2em] border-r border-white/10 last:border-r-0 text-secondary"
+                      >
+                        {type}
                       </th>
                     ))}
-                    <th className="px-8 py-5 text-right text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">
-                      1×10 pages
-                    </th>
+                  </tr>
+                  <tr className="bg-gray-50/70">
+                    {PRINT_TYPE_ORDER.map(type =>
+                      SUPPORTED_PAPER_SIZES.map(size => (
+                        <th
+                          key={`${type}-${size}`}
+                          className="px-2 py-3 text-center text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] border-l border-gray-100 first:border-l-0"
+                        >
+                          {size}
+                        </th>
+                      ))
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {loading ? (
                     <tr>
-                      <td colSpan="4" className="px-8 py-16 text-center">
+                      <td colSpan={SUPPORTED_PAPER_SIZES.length * 2 + 1} className="px-8 py-16 text-center">
                         <Loader2 className="w-7 h-7 text-secondary animate-spin mx-auto mb-3" />
                         <p className="font-black text-sm text-gray-500 uppercase tracking-widest">Loading pricing…</p>
                       </td>
                     </tr>
-                  ) : SUPPORTED_PAPER_SIZES.map(size => (
-                    <tr key={size} className="hover:bg-gray-50/60 transition-colors">
-                      <td className="px-8 py-8">
+                  ) : SUPPORTED_SHEET_TYPES.map(sheet => (
+                    <tr key={sheet} className="hover:bg-gray-50/60 transition-colors">
+                      <td className="px-6 py-6 border-r border-gray-100">
                         <div className="flex items-center gap-3">
-                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-white flex items-center justify-center font-black shadow-lg shadow-primary/20">
-                            {size}
+                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-white flex items-center justify-center shadow-lg shadow-primary/20">
+                            <Layers className="w-5 h-5" />
                           </div>
                           <div>
-                            <p className="font-black text-lg text-primary tracking-tight">{size}</p>
-                            <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-                              {size === 'A4' ? '210 × 297 mm' : size === 'A3' ? '297 × 420 mm' : '420 × 594 mm'}
-                            </p>
+                            <p className="font-black text-lg text-primary tracking-tight">{sheet}</p>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{SHEET_GSM[sheet]}</p>
                           </div>
                         </div>
                       </td>
-                      {SUPPORTED_PRINT_TYPES.map(type => {
-                        const value = pricing[size]?.[type] ?? 0;
-                        const origValue = originalPricing[size]?.[type] ?? 0;
-                        const isChanged = Number(value) !== Number(origValue);
-                        return (
-                          <td key={type} className="px-8 py-8">
-                            <div className="relative max-w-xs mx-auto">
-                              <div className="absolute left-5 top-1/2 -translate-y-1/2 pointer-events-none">
-                                <IndianRupee className={`w-4 h-4 ${isChanged ? 'text-secondary' : 'text-gray-300'} transition-colors`} />
-                              </div>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                inputMode="decimal"
-                                value={(value === 0 || value === null || value === undefined) ? '' : value}
-                                placeholder="0"
-                                onChange={(e) => handleChange(size, type, e.target.value)}
-                                disabled={saving}
-                                className={`w-full pl-12 pr-5 py-4 rounded-2xl font-black text-lg text-primary border-2 shadow-sm focus:outline-none focus:ring-4 transition-all disabled:opacity-70
-                                  ${isChanged
-                                    ? 'border-secondary bg-secondary/5 focus:border-secondary focus:ring-secondary/20 placeholder:text-amber-600/40'
-                                    : 'border-gray-100 bg-gray-50 focus:border-primary/40 focus:ring-primary/10 focus:bg-white placeholder:text-gray-300'
-                                  }`}
-                              />
-                              {isChanged && (
-                                <div className="mt-2 text-right">
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-700 text-[10px] font-black uppercase tracking-widest">
-                                    <Sparkles className="w-3 h-3" />
-                                    was ₹{Number(origValue)}
+                      {PRINT_TYPE_ORDER.map(type =>
+                        SUPPORTED_PAPER_SIZES.map(size => {
+                          const available = isSheetTypeAvailable(size, type, sheet);
+                          const value = pricing[size]?.[type]?.[sheet];
+                          const origValue = originalPricing[size]?.[type]?.[sheet];
+                          const isChanged = available && Number(value ?? 0) !== Number(origValue ?? 0);
+                          return (
+                            <td
+                              key={`${type}-${size}-${sheet}`}
+                              className="px-2 py-5 text-center align-middle border-l border-gray-50"
+                            >
+                              {available ? (
+                                <div className="relative max-w-[6.5rem] mx-auto">
+                                  <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                                    <IndianRupee className={`w-3.5 h-3.5 ${isChanged ? 'text-secondary' : 'text-gray-300'} transition-colors`} />
+                                  </div>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    inputMode="decimal"
+                                    value={(value === 0 || value === null || value === undefined) ? '' : value}
+                                    placeholder="0"
+                                    onChange={(e) => handleChange(size, type, sheet, e.target.value)}
+                                    disabled={saving}
+                                    className={`w-full pl-8 pr-2 py-2.5 rounded-xl font-black text-sm text-primary border-2 shadow-sm focus:outline-none focus:ring-4 transition-all disabled:opacity-70
+                                      ${isChanged
+                                        ? 'border-secondary bg-secondary/5 focus:border-secondary focus:ring-secondary/20 placeholder:text-amber-600/40'
+                                        : 'border-gray-100 bg-gray-50 focus:border-primary/40 focus:ring-primary/10 focus:bg-white placeholder:text-gray-300'
+                                      }`}
+                                  />
+                                  {isChanged && (
+                                    <div className="mt-1.5 text-center">
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-700 text-[9px] font-black uppercase tracking-wider">
+                                        <Sparkles className="w-2.5 h-2.5" />
+                                        was {Number(origValue)}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-center">
+                                  <span
+                                    className="text-gray-200 font-black text-lg"
+                                    title={`${sheet} is not available in ${size} ${type}`}
+                                  >
+                                    —
                                   </span>
                                 </div>
                               )}
-                            </div>
-                          </td>
-                        );
-                      })}
-                      <td className="px-8 py-8 text-right">
-                        <div className="flex flex-col items-end gap-2">
-                          <div className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-primary text-white shadow-lg shadow-primary/20">
-                            <IndianRupee className="w-4 h-4 text-secondary" />
-                            <span className="font-black text-lg">
-                              {calculatePrice(size, 'Black & White', 10, 1, pricing).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                          <div className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-secondary text-primary shadow-lg shadow-secondary/20">
-                            <IndianRupee className="w-4 h-4" />
-                            <span className="font-black text-lg">
-                              {calculatePrice(size, 'Color', 10, 1, pricing).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
+                            </td>
+                          );
+                        })
+                      )}
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="px-8 py-4 bg-gray-50/60 border-t border-gray-100">
+              <p className="text-[11px] font-bold text-gray-400">
+                Blank cells (<span className="text-gray-300 font-black">—</span>) are combinations not offered. Availability is fixed by the printed price chart.
+              </p>
             </div>
           </div>
         </div>
@@ -420,24 +447,33 @@ const AdminPricing = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Pages</p>
-                    <input
-                      type="number"
-                      min="1"
-                      value={demoPages}
-                      onChange={(e) => setDemoPages(Math.max(1, Number(e.target.value) || 1))}
+                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Sheet type</p>
+                    <select
+                      value={demoSheet}
+                      onChange={(e) => setDemoSheet(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                    />
+                    >
+                      {availableDemoSheets.map(s => <option key={s} value={s} className="bg-primary text-white">{s}</option>)}
+                    </select>
                   </div>
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Copies</p>
-                    <input
-                      type="number"
-                      min="1"
-                      value={demoCopies}
-                      onChange={(e) => setDemoCopies(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                    />
+                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Pages / Copies</p>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min="1"
+                        value={demoPages}
+                        onChange={(e) => setDemoPages(Math.max(1, Number(e.target.value) || 1))}
+                        className="w-full px-3 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        value={demoCopies}
+                        onChange={(e) => setDemoCopies(Math.max(1, Number(e.target.value) || 1))}
+                        className="w-full px-3 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -487,7 +523,7 @@ const AdminPricing = () => {
                     <div className="min-w-0">
                       <p className="font-black text-sm text-primary truncate">{r.title}</p>
                       <p className="text-[11px] font-bold text-gray-400 mt-0.5">
-                        {r.size} · {r.type} · {r.pages}pg × {r.copies}cp · @ ₹{Number(r.perPage).toLocaleString('en-IN')}/pg
+                        {r.size} · {r.type} · {r.sheet} · {r.pages}pg × {r.copies}cp · @ ₹{Number(r.perPage).toLocaleString('en-IN')}/pg
                       </p>
                     </div>
                   </div>

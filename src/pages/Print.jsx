@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import FileUpload from '../components/FileUpload';
 import PriceCalculator from '../components/PriceCalculator';
@@ -6,7 +6,7 @@ import { IndianRupee, ShoppingBag, ChevronRight, Settings, Layout, Layers, Hash,
 import { auth, db } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { createOrder, validateOrderInput, calculatePrice, addToCart, getPricingConfig, DEFAULT_PRICING } from '../firebaseService';
+import { createOrder, validateOrderInput, calculatePrice, addToCart, getPricingConfig, DEFAULT_PRICING, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES, getAvailableSheetTypes } from '../firebaseService';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -18,6 +18,7 @@ const Print = () => {
   const [file, setFile] = useState(null);
   const [paperSize, setPaperSize] = useState('A4');
   const [printType, setPrintType] = useState('Black & White');
+  const [sheetType, setSheetType] = useState('Plain');
   const [copies, setCopies] = useState(1);
   const [pages, setPages] = useState(1);
   const [address, setAddress] = useState('');
@@ -113,7 +114,18 @@ const Print = () => {
     };
   }, []);
 
-  const totalPrice = calculatePrice(paperSize, printType, pages, copies, pricingConfig);
+  const availableSheetTypes = useMemo(
+    () => getAvailableSheetTypes(paperSize, printType),
+    [paperSize, printType]
+  );
+
+  useEffect(() => {
+    if (!availableSheetTypes.includes(sheetType)) {
+      setSheetType(availableSheetTypes[0] || 'Plain');
+    }
+  }, [availableSheetTypes, sheetType]);
+
+  const totalPrice = calculatePrice(paperSize, printType, pages, copies, pricingConfig, sheetType);
 
   const handleAddToCart = async () => {
     setError('');
@@ -132,6 +144,7 @@ const Print = () => {
       uid: user.uid,
       colorOrBW: printType,
       paperSize,
+      sheetType,
       numberOfPages: pages,
       numberOfCopies: copies,
       price: totalPrice,
@@ -182,6 +195,7 @@ const Print = () => {
       uid: user.uid,
       colorOrBW: printType,
       paperSize,
+      sheetType,
       numberOfPages: pages,
       numberOfCopies: copies,
       price: totalPrice,
@@ -213,6 +227,7 @@ const Print = () => {
                 fileName: result.fileName,
                 paperSize: result.paperSize,
                 colorOrBW: result.colorOrBW,
+                sheetType: result.sheetType,
                 numberOfCopies: result.numberOfCopies,
                 numberOfPages: result.numberOfPages,
                 price: result.price
@@ -291,7 +306,7 @@ const Print = () => {
                     <span>Paper Size</span>
                   </label>
                   <div className="grid grid-cols-3 gap-4">
-                    {['A4', 'A3', 'A2'].map((size) => (
+                    {SUPPORTED_PAPER_SIZES.map((size) => (
                       <button
                         key={size}
                         type="button"
@@ -332,6 +347,37 @@ const Print = () => {
                         {type.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* Sheet Type */}
+                <div className="space-y-5">
+                  <label className="text-xs font-black text-gray-500 flex items-center space-x-2 uppercase tracking-[0.2em]">
+                    <Sparkles className="w-4 h-4 text-secondary" />
+                    <span>Sheet Type</span>
+                  </label>
+                  <div className="grid grid-cols-3 gap-4">
+                    {SUPPORTED_SHEET_TYPES.map((sheet) => {
+                      const available = availableSheetTypes.includes(sheet);
+                      return (
+                        <button
+                          key={sheet}
+                          type="button"
+                          disabled={!available}
+                          title={available ? sheet : `${sheet} is not available in ${paperSize}`}
+                          onClick={() => setSheetType(sheet)}
+                          className={`py-4 rounded-2xl border-2 font-black text-lg transition-all duration-300 ${
+                            sheetType === sheet
+                              ? 'border-secondary bg-secondary/5 text-primary shadow-lg shadow-secondary/10'
+                              : available
+                                ? 'border-gray-50 bg-gray-50 text-gray-400 hover:border-gray-200'
+                                : 'border-gray-50 bg-gray-50 text-gray-200 cursor-not-allowed'
+                          }`}
+                        >
+                          {sheet}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -452,6 +498,7 @@ const Print = () => {
               <PriceCalculator
                 paperSize={paperSize}
                 printType={printType}
+                sheetType={sheetType}
                 copies={copies}
                 pages={pages}
                 pricingConfig={pricingConfig}

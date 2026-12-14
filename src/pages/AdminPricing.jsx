@@ -166,6 +166,101 @@ const AdminPricing = () => {
     [demoSize, demoType, demoSheet, pricing]
   );
 
+  const renderPriceCell = (size, type, sheet) => {
+    const available = isSheetTypeAvailable(size, type, sheet);
+    const value = pricing[size]?.[type]?.[sheet];
+    const origValue = originalPricing[size]?.[type]?.[sheet];
+    const isChanged = available && Number(value ?? 0) !== Number(origValue ?? 0);
+
+    if (!available) {
+      return (
+        <span
+          className="inline-flex items-center justify-center w-full text-gray-200 font-black text-lg select-none"
+          title={`${sheet} is not available in ${size} ${type}`}
+        >
+          —
+        </span>
+      );
+    }
+
+    return (
+      <div className="flex flex-col items-center gap-1.5">
+        <div className="relative w-full max-w-[120px]">
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+            <IndianRupee className={`w-4 h-4 ${isChanged ? 'text-secondary' : 'text-gray-300'} transition-colors`} />
+          </span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            inputMode="decimal"
+            value={(value === 0 || value === null || value === undefined) ? '' : value}
+            placeholder="0"
+            onChange={(e) => handleChange(size, type, sheet, e.target.value)}
+            disabled={saving}
+            className={`w-full pl-10 pr-3 py-3 rounded-xl font-black text-lg text-primary text-left border-2 shadow-sm focus:outline-none focus:ring-4 transition-all disabled:opacity-70
+              ${isChanged
+                ? 'border-secondary bg-secondary/5 focus:border-secondary focus:ring-secondary/20'
+                : 'border-gray-200 bg-white focus:border-primary/40 focus:ring-primary/10'
+              }`}
+          />
+        </div>
+        {isChanged && (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 text-[9px] font-black uppercase tracking-wider">
+            <Sparkles className="w-2.5 h-2.5" />
+            was {Number(origValue)}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const renderTypeTable = (type) => (
+    <div key={type} className="rounded-2xl border border-gray-100 overflow-hidden">
+      <div className={`flex items-center gap-3 px-5 py-3.5 border-b ${type === 'Color' ? 'bg-secondary/10 border-secondary/15' : 'bg-primary/5 border-primary/10'}`}>
+        <span className={`text-sm font-black uppercase tracking-[0.2em] ${type === 'Color' ? 'text-secondary' : 'text-primary'}`}>
+          {type}
+        </span>
+        <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">· per page (₹)</span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse min-w-[620px]">
+          <thead>
+            <tr className="bg-gray-50/80">
+              <th className="w-40 px-5 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">Sheet Type</th>
+              {SUPPORTED_PAPER_SIZES.map(size => (
+                <th key={size} className="px-4 py-4 text-center text-xs font-black text-primary uppercase tracking-[0.15em]">{size}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {SUPPORTED_SHEET_TYPES.map(sheet => (
+              <tr key={sheet} className="border-t border-gray-100 hover:bg-gray-50/40 transition-colors">
+                <td className="px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/80 text-white flex items-center justify-center shadow-sm flex-shrink-0">
+                      <Layers className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="font-black text-sm text-primary tracking-tight">{sheet}</p>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{SHEET_GSM[sheet]}</p>
+                    </div>
+                  </div>
+                </td>
+                {SUPPORTED_PAPER_SIZES.map(size => (
+                  <td key={size} className="px-3 py-4 text-center align-middle">
+                    {renderPriceCell(size, type, sheet)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-10">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -262,279 +357,172 @@ const AdminPricing = () => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-5 gap-8">
-        <div className="xl:col-span-3">
-          <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-primary text-secondary">
-                  <Calculator className="w-5 h-5" />
+      <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm overflow-hidden">
+        <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-primary text-secondary">
+              <Calculator className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-black text-primary tracking-tight text-xl">Per-Page Prices (₹)</h2>
+              <p className="text-xs font-bold text-gray-400 mt-0.5">Enter price per printed page in Indian Rupees</p>
+            </div>
+          </div>
+          {dirty && (
+            <button
+              onClick={resetChanges}
+              disabled={saving}
+              className="text-xs font-black uppercase tracking-widest text-gray-400 hover:text-primary px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-all"
+            >
+              Revert edits
+            </button>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="px-8 py-16 text-center">
+            <Loader2 className="w-7 h-7 text-secondary animate-spin mx-auto mb-3" />
+            <p className="font-black text-sm text-gray-500 uppercase tracking-widest">Loading pricing…</p>
+          </div>
+        ) : (
+          <div className="p-6 space-y-6">
+            {PRINT_TYPE_ORDER.map(renderTypeTable)}
+          </div>
+        )}
+
+        <div className="px-8 py-4 bg-gray-50/60 border-t border-gray-100">
+          <p className="text-[11px] font-bold text-gray-400">
+            Blank cells (<span className="text-gray-300 font-black">—</span>) are combinations not offered. Availability is fixed by the printed price chart.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="bg-primary rounded-[2rem] text-white p-8 shadow-2xl shadow-primary/20 relative overflow-hidden">
+          <div className="absolute inset-0 bg-navy-gradient opacity-40 pointer-events-none" />
+          <div className="relative">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-3 rounded-2xl bg-secondary text-primary shadow-lg shadow-secondary/20">
+                <MonitorPlay className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-black text-xl tracking-tight">Live Preview</h3>
+                <p className="text-xs font-bold text-gray-300/80 mt-0.5">Simulate how customers see pricing</p>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Paper size</p>
+                  <select
+                    value={demoSize}
+                    onChange={(e) => setDemoSize(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                  >
+                    {SUPPORTED_PAPER_SIZES.map(s => <option key={s} value={s} className="bg-primary text-white">{s}</option>)}
+                  </select>
                 </div>
                 <div>
-                  <h2 className="font-black text-primary tracking-tight text-xl">Per-Page Prices (₹)</h2>
-                  <p className="text-xs font-bold text-gray-400 mt-0.5">Enter price per printed page in Indian Rupees</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Print type</p>
+                  <select
+                    value={demoType}
+                    onChange={(e) => setDemoType(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                  >
+                    {SUPPORTED_PRINT_TYPES.map(t => <option key={t} value={t} className="bg-primary text-white">{t}</option>)}
+                  </select>
                 </div>
               </div>
-              {dirty && (
-                <button
-                  onClick={resetChanges}
-                  disabled={saving}
-                  className="text-xs font-black uppercase tracking-widest text-gray-400 hover:text-primary px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-all"
-                >
-                  Revert edits
-                </button>
-              )}
-            </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Sheet type</p>
+                  <select
+                    value={demoSheet}
+                    onChange={(e) => setDemoSheet(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                  >
+                    {availableDemoSheets.map(s => <option key={s} value={s} className="bg-primary text-white">{s}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Pages / Copies</p>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      value={demoPages}
+                      onChange={(e) => setDemoPages(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full px-3 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={demoCopies}
+                      onChange={(e) => setDemoCopies(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full px-3 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
+                    />
+                  </div>
+                </div>
+              </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse min-w-[720px]">
-                <thead>
-                  <tr className="bg-primary text-white">
-                    <th
-                      rowSpan={2}
-                      className="px-6 py-4 text-left text-[10px] font-black uppercase tracking-[0.2em] align-middle border-r border-white/10"
-                    >
-                      Sheet Type
-                    </th>
-                    {PRINT_TYPE_ORDER.map(type => (
-                      <th
-                        key={type}
-                        colSpan={SUPPORTED_PAPER_SIZES.length}
-                        className="px-4 py-3 text-center text-[11px] font-black uppercase tracking-[0.2em] border-r border-white/10 last:border-r-0 text-secondary"
-                      >
-                        {type}
-                      </th>
-                    ))}
-                  </tr>
-                  <tr className="bg-gray-50/70">
-                    {PRINT_TYPE_ORDER.map(type =>
-                      SUPPORTED_PAPER_SIZES.map(size => (
-                        <th
-                          key={`${type}-${size}`}
-                          className="px-2 py-3 text-center text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] border-l border-gray-100 first:border-l-0"
-                        >
-                          {size}
-                        </th>
-                      ))
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={SUPPORTED_PAPER_SIZES.length * 2 + 1} className="px-8 py-16 text-center">
-                        <Loader2 className="w-7 h-7 text-secondary animate-spin mx-auto mb-3" />
-                        <p className="font-black text-sm text-gray-500 uppercase tracking-widest">Loading pricing…</p>
-                      </td>
-                    </tr>
-                  ) : SUPPORTED_SHEET_TYPES.map(sheet => (
-                    <tr key={sheet} className="hover:bg-gray-50/60 transition-colors">
-                      <td className="px-6 py-6 border-r border-gray-100">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary/80 text-white flex items-center justify-center shadow-lg shadow-primary/20">
-                            <Layers className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <p className="font-black text-lg text-primary tracking-tight">{sheet}</p>
-                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{SHEET_GSM[sheet]}</p>
-                          </div>
-                        </div>
-                      </td>
-                      {PRINT_TYPE_ORDER.map(type =>
-                        SUPPORTED_PAPER_SIZES.map(size => {
-                          const available = isSheetTypeAvailable(size, type, sheet);
-                          const value = pricing[size]?.[type]?.[sheet];
-                          const origValue = originalPricing[size]?.[type]?.[sheet];
-                          const isChanged = available && Number(value ?? 0) !== Number(origValue ?? 0);
-                          return (
-                            <td
-                              key={`${type}-${size}-${sheet}`}
-                              className="px-2 py-5 text-center align-middle border-l border-gray-50"
-                            >
-                              {available ? (
-                                <div className="relative max-w-[6.5rem] mx-auto">
-                                  <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                                    <IndianRupee className={`w-3.5 h-3.5 ${isChanged ? 'text-secondary' : 'text-gray-300'} transition-colors`} />
-                                  </div>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    inputMode="decimal"
-                                    value={(value === 0 || value === null || value === undefined) ? '' : value}
-                                    placeholder="0"
-                                    onChange={(e) => handleChange(size, type, sheet, e.target.value)}
-                                    disabled={saving}
-                                    className={`w-full pl-8 pr-2 py-2.5 rounded-xl font-black text-sm text-primary border-2 shadow-sm focus:outline-none focus:ring-4 transition-all disabled:opacity-70
-                                      ${isChanged
-                                        ? 'border-secondary bg-secondary/5 focus:border-secondary focus:ring-secondary/20 placeholder:text-amber-600/40'
-                                        : 'border-gray-100 bg-gray-50 focus:border-primary/40 focus:ring-primary/10 focus:bg-white placeholder:text-gray-300'
-                                      }`}
-                                  />
-                                  {isChanged && (
-                                    <div className="mt-1.5 text-center">
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-700 text-[9px] font-black uppercase tracking-wider">
-                                        <Sparkles className="w-2.5 h-2.5" />
-                                        was {Number(origValue)}
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="flex items-center justify-center">
-                                  <span
-                                    className="text-gray-200 font-black text-lg"
-                                    title={`${sheet} is not available in ${size} ${type}`}
-                                  >
-                                    —
-                                  </span>
-                                </div>
-                              )}
-                            </td>
-                          );
-                        })
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="px-8 py-4 bg-gray-50/60 border-t border-gray-100">
-              <p className="text-[11px] font-bold text-gray-400">
-                Blank cells (<span className="text-gray-300 font-black">—</span>) are combinations not offered. Availability is fixed by the printed price chart.
-              </p>
+              <div className="space-y-3 pt-3 border-t border-white/10">
+                <div className="flex items-center justify-between text-sm font-bold">
+                  <span className="text-gray-300 uppercase tracking-widest text-[11px]">Per page rate</span>
+                  <span className="text-white font-black text-lg inline-flex items-center gap-1">
+                    <IndianRupee className="w-3.5 h-3.5 text-secondary" />
+                    {Number(demoPerPage).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm font-bold">
+                  <span className="text-gray-300 uppercase tracking-widest text-[11px]">Pages × Copies</span>
+                  <span className="text-white font-black">
+                    {Number(demoPages)} × {Number(demoCopies)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-4 mt-3 border-t border-white/10">
+                  <span className="text-lg font-black text-gray-300 uppercase tracking-[0.2em]">Total</span>
+                  <div className="inline-flex items-center gap-2 text-secondary text-4xl font-black drop-shadow-[0_0_15px_rgba(255,184,0,0.3)]">
+                    <IndianRupee className="w-7 h-7" />
+                    <span>{demoTotal.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="xl:col-span-2 space-y-8">
-          <div className="bg-primary rounded-[2rem] text-white p-8 shadow-2xl shadow-primary/20 relative overflow-hidden">
-            <div className="absolute inset-0 bg-navy-gradient opacity-40 pointer-events-none" />
-            <div className="relative">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-3 rounded-2xl bg-secondary text-primary shadow-lg shadow-secondary/20">
-                  <MonitorPlay className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-xl tracking-tight">Live Preview</h3>
-                  <p className="text-xs font-bold text-gray-300/80 mt-0.5">Simulate how customers see pricing</p>
-                </div>
-              </div>
-
-              <div className="space-y-5">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Paper size</p>
-                    <select
-                      value={demoSize}
-                      onChange={(e) => setDemoSize(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                    >
-                      {SUPPORTED_PAPER_SIZES.map(s => <option key={s} value={s} className="bg-primary text-white">{s}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Print type</p>
-                    <select
-                      value={demoType}
-                      onChange={(e) => setDemoType(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                    >
-                      {SUPPORTED_PRINT_TYPES.map(t => <option key={t} value={t} className="bg-primary text-white">{t}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Sheet type</p>
-                    <select
-                      value={demoSheet}
-                      onChange={(e) => setDemoSheet(e.target.value)}
-                      className="w-full px-4 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                    >
-                      {availableDemoSheets.map(s => <option key={s} value={s} className="bg-primary text-white">{s}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Pages / Copies</p>
-                    <div className="flex gap-2">
-                      <input
-                        type="number"
-                        min="1"
-                        value={demoPages}
-                        onChange={(e) => setDemoPages(Math.max(1, Number(e.target.value) || 1))}
-                        className="w-full px-3 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                      />
-                      <input
-                        type="number"
-                        min="1"
-                        value={demoCopies}
-                        onChange={(e) => setDemoCopies(Math.max(1, Number(e.target.value) || 1))}
-                        className="w-full px-3 py-3 rounded-xl bg-white/10 text-white border border-white/10 font-black focus:outline-none focus:border-secondary transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-3 border-t border-white/10">
-                  <div className="flex items-center justify-between text-sm font-bold">
-                    <span className="text-gray-300 uppercase tracking-widest text-[11px]">Per page rate</span>
-                    <span className="text-white font-black text-lg inline-flex items-center gap-1">
-                      <IndianRupee className="w-3.5 h-3.5 text-secondary" />
-                      {Number(demoPerPage).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm font-bold">
-                    <span className="text-gray-300 uppercase tracking-widest text-[11px]">Pages × Copies</span>
-                    <span className="text-white font-black">
-                      {Number(demoPages)} × {Number(demoCopies)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-4 mt-3 border-t border-white/10">
-                    <span className="text-lg font-black text-gray-300 uppercase tracking-[0.2em]">Total</span>
-                    <div className="inline-flex items-center gap-2 text-secondary text-4xl font-black drop-shadow-[0_0_15px_rgba(255,184,0,0.3)]">
-                      <IndianRupee className="w-7 h-7" />
-                      <span>{demoTotal.toLocaleString('en-IN')}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+        <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-8">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2.5 rounded-xl bg-secondary/10 text-secondary">
+              <Copy className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-black text-xl text-primary tracking-tight">Sample Order Quotes</h3>
+              <p className="text-xs font-bold text-gray-400 mt-0.5">Calculated using the prices above</p>
             </div>
           </div>
-
-          <div className="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-8">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2.5 rounded-xl bg-secondary/10 text-secondary">
-                <Copy className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-black text-xl text-primary tracking-tight">Sample Order Quotes</h3>
-                <p className="text-xs font-bold text-gray-400 mt-0.5">Calculated using the prices above</p>
-              </div>
-            </div>
-            <ul className="space-y-3">
-              {sampleRows.map((r, i) => (
-                <li key={i} className="flex items-center justify-between p-4 rounded-2xl bg-gray-50/70 hover:bg-gray-50 transition-colors border border-gray-100">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-primary shadow-sm flex-shrink-0">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-black text-sm text-primary truncate">{r.title}</p>
-                      <p className="text-[11px] font-bold text-gray-400 mt-0.5">
-                        {r.size} · {r.type} · {r.sheet} · {r.pages}pg × {r.copies}cp · @ ₹{Number(r.perPage).toLocaleString('en-IN')}/pg
-                      </p>
-                    </div>
+          <ul className="space-y-3">
+            {sampleRows.map((r, i) => (
+              <li key={i} className="flex items-center justify-between p-4 rounded-2xl bg-gray-50/70 hover:bg-gray-50 transition-colors border border-gray-100">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-white border border-gray-100 flex items-center justify-center text-primary shadow-sm flex-shrink-0">
+                    <FileText className="w-5 h-5" />
                   </div>
-                  <div className="inline-flex items-center gap-1 text-primary font-black text-lg flex-shrink-0 ml-3">
-                    <IndianRupee className="w-4 h-4 text-secondary" />
-                    <span>{r.total.toLocaleString('en-IN')}</span>
+                  <div className="min-w-0">
+                    <p className="font-black text-sm text-primary truncate">{r.title}</p>
+                    <p className="text-[11px] font-bold text-gray-400 mt-0.5">
+                      {r.size} · {r.type} · {r.sheet} · {r.pages}pg × {r.copies}cp · @ ₹{Number(r.perPage).toLocaleString('en-IN')}/pg
+                    </p>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+                </div>
+                <div className="inline-flex items-center gap-1 text-primary font-black text-lg flex-shrink-0 ml-3">
+                  <IndianRupee className="w-4 h-4 text-secondary" />
+                  <span>{r.total.toLocaleString('en-IN')}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>

@@ -25,6 +25,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          # Publishable Razorpay Key ID. Add this as a repository secret
+          # (Settings -> Secrets and variables -> Actions -> New repository secret).
+          VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID }}
       # SPA fallback: GitHub Pages serves 404.html for unknown paths,
       # so routing (e.g. /admin/pricing on refresh) keeps working.
       - run: cp dist/index.html dist/404.html

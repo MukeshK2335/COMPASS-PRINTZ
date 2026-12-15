@@ -26,7 +26,7 @@ import {
   getUserOrders
 } from '../firebaseService';
 
-const RAZORPAY_KEY_ID = 'YOUR_RAZORPAY_KEY_ID_HERE';
+const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || 'YOUR_RAZORPAY_KEY_ID_HERE';
 
 const Payment = () => {
   const navigate = useNavigate();

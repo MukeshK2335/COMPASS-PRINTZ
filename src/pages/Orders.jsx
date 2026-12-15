@@ -5,7 +5,7 @@ import { auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserOrders, updateOrderPayment, updateBulkOrderPayment } from '../firebaseService';
 
-const RAZORPAY_KEY_ID = 'YOUR_RAZORPAY_KEY_ID_HERE';
+const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || 'YOUR_RAZORPAY_KEY_ID_HERE';
 
 const Orders = () => {
   const navigate = useNavigate();

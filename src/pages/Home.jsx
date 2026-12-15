@@ -10,7 +10,7 @@ const Home = () => {
   ];
 
   const portfolio = [
-    { name: 'Business Cards', category: 'Marketing', image: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=80&w=800' },
+    { name: 'Architecture Sheets', category: 'Engineering', image: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Rolled%20architectural%20blueprints%20and%20technical%20drawing%20sheets%20spread%20on%20a%20dark%20desk%2C%20drafting%20tools%2C%20blue%20floor%20plans%2C%20professional%20studio%20photography%2C%20moody%20dark%20background%2C%20top%20down%20view&image_size=portrait_4_3' },
     { name: 'Flyers', category: 'Promotional', image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&q=80&w=800' },
     { name: 'Posters', category: 'Events', image: 'https://images.unsplash.com/photo-1541185933-ef5d8ed016c2?auto=format&fit=crop&q=80&w=800' },
     { name: 'Letterheads', category: 'Corporate', image: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&q=80&w=800' },

@@ -1,4 +1,4 @@
-import { Mail, Phone, MapPin, Github, Twitter, Linkedin } from 'lucide-react';
+import { Mail, Phone, MapPin, Instagram } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import logo from '../assets/COMPASS PRINTZ.png';
 
@@ -16,11 +16,15 @@ const Footer = () => {
             Your premium destination for high-quality printing services. Fast, affordable, and professional printing solutions for everyone.
           </p>
           <div className="flex space-x-5 pt-4">
-            {[Twitter, Linkedin, Github].map((Icon, i) => (
-              <a key={i} href="#" className="w-10 h-10 rounded-xl bg-primary-light/50 flex items-center justify-center text-gray-400 hover:bg-secondary hover:text-primary transition-all duration-300">
-                <Icon className="w-5 h-5" />
-              </a>
-            ))}
+            <a
+              href="https://www.instagram.com/compass.printz?fqnt=bWtkb3lxZWY3ZzA="
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              className="w-10 h-10 rounded-xl bg-primary-light/50 flex items-center justify-center text-gray-400 hover:bg-secondary hover:text-primary transition-all duration-300"
+            >
+              <Instagram className="w-5 h-5" />
+            </a>
           </div>
         </div>
 
@@ -52,24 +56,24 @@ const Footer = () => {
           <ul className="space-y-6">
             <li className="flex items-start space-x-4">
               <div className="bg-secondary/10 p-2 rounded-lg mt-1"><MapPin className="w-5 h-5 text-secondary" /></div>
-              <span className="font-medium">123 Printing Street, Tech Hub, NY 10001</span>
+              <span className="font-medium">VGN WINDSOR PARK, Melpakkam, Avadi, Chennai</span>
             </li>
             <li className="flex items-center space-x-4">
               <div className="bg-secondary/10 p-2 rounded-lg"><Phone className="w-5 h-5 text-secondary" /></div>
-              <span className="font-medium">+1 (555) 123-4567</span>
+              <span className="font-medium">+91 75300 54547</span>
             </li>
             <li className="flex items-center space-x-4 border-b border-white/5 pb-6">
               <div className="bg-secondary/10 p-2 rounded-lg"><Mail className="w-5 h-5 text-secondary" /></div>
-              <span className="font-medium">support@compassprintz.com</span>
+              <span className="font-medium">compassprintz.info@gmail.com</span>
             </li>
             <li className="pt-2 space-y-4">
               <div className="flex flex-col">
                 <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">Trade Name</span>
-                <span className="text-sm font-bold text-white uppercase tracking-wider">COMPASS PRINTZ PVT LTD</span>
+                <span className="text-sm font-bold text-white uppercase tracking-wider">COMPASS SOLUTIONS</span>
               </div>
               <div className="flex flex-col">
                 <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">GST Number</span>
-                <span className="text-sm font-bold text-secondary tracking-widest font-mono">27AAACR1234A1Z1</span>
+                <span className="text-sm font-bold text-secondary tracking-widest font-mono">33BLNPB2461H1ZD</span>
               </div>
             </li>
           </ul>

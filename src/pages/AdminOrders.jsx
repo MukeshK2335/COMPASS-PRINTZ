@@ -238,6 +238,37 @@ const AdminOrders = () => {
     }
   };
 
+  const formatWhatsAppNumber = (phone) => {
+    if (!phone) return '';
+    const digits = String(phone).replace(/\D/g, '');
+    if (digits.length === 10) return `91${digits}`;
+    if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+    return digits;
+  };
+
+  const notifyDeliveryOnWhatsApp = (row, deliveryInfo) => {
+    const number = formatWhatsAppNumber(row.phone);
+    if (!number) {
+      alert('Order marked as Delivered, but no customer phone number is on file — no WhatsApp message could be prepared.');
+      return;
+    }
+
+    const lines = [
+      `Hello ${row.userName || 'Customer'},`,
+      '',
+      `Good news! Your order (${row.displayOrderId}) has been delivered.`,
+      ''
+    ];
+
+    if (deliveryInfo.deliveryProvider) lines.push(`Delivery Partner: ${deliveryInfo.deliveryProvider}`);
+    if (deliveryInfo.deliveryId) lines.push(`Tracking: ${deliveryInfo.deliveryId}`);
+
+    lines.push('', 'Thank you for choosing COMPASS PRINTZ!');
+
+    const url = `https://wa.me/${number}?text=${encodeURIComponent(lines.join('\n'))}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
   const handleDeliverySubmit = async (e) => {
     e.preventDefault();
     const deliveryInfo = {
@@ -247,6 +278,11 @@ const AdminOrders = () => {
     };
     
     await submitStatusChange(selectedRow, targetStatus, deliveryInfo);
+
+    if (targetStatus === 'Delivered') {
+      notifyDeliveryOnWhatsApp(selectedRow, deliveryInfo);
+    }
+
     setShowDeliveryModal(false);
     setSelectedRow(null);
     setDeliveryId('');
@@ -518,12 +554,12 @@ const AdminOrders = () => {
               </div>
               
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Tracking ID / Delivery ID</label>
+                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Tracking ID / Link</label>
                 <input 
                   type="text" 
                   value={deliveryId}
                   onChange={(e) => setDeliveryId(e.target.value)}
-                  placeholder="Enter tracking number"
+                  placeholder="Enter tracking ID or tracking link"
                   className="w-full px-6 py-4 bg-gray-50 border border-gray-100 rounded-2xl font-bold text-primary focus:outline-none focus:border-secondary transition-all"
                 />
               </div>

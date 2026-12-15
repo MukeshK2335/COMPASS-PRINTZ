@@ -4,16 +4,30 @@ import { useState } from 'react';
 const Contact = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', message: '' });
+
+  const WHATSAPP_NUMBER = '917530054547';
 
   const handleSubmit = (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setSubmitted(true);
-      setTimeout(() => setSubmitted(false), 5000);
-    }, 1500);
+
+    const text = [
+      'New enquiry from COMPASS PRINTZ website',
+      '',
+      `Name: ${form.name}`,
+      `Email: ${form.email}`,
+      '',
+      'Message:',
+      form.message
+    ].join('\n');
+
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+
+    setIsSubmitting(false);
+    setSubmitted(true);
+    setTimeout(() => setSubmitted(false), 5000);
   };
 
   return (
@@ -25,12 +39,15 @@ const Contact = () => {
               <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4 border border-green-200">
                 <CheckCircle className="w-10 h-10 text-green-600" />
               </div>
-              <h2 className="text-3xl font-black text-primary">Message Sent!</h2>
+              <h2 className="text-3xl font-black text-primary">Opening WhatsApp…</h2>
               <p className="text-lg text-gray-600 font-medium max-w-md">
-                Thank you for reaching out. We'll get back to you shortly.
+                We've prepared your message in WhatsApp. Just hit send and we'll get back to you shortly.
               </p>
               <button 
-                onClick={() => setSubmitted(false)}
+                onClick={() => {
+                  setForm({ name: '', email: '', message: '' });
+                  setSubmitted(false);
+                }}
                 className="btn-primary py-3 px-8 text-lg"
               >
                 Send Another
@@ -53,6 +70,8 @@ const Contact = () => {
                     <input
                       required
                       type="text"
+                      value={form.name}
+                      onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
                       placeholder="Enter your name"
                       className="w-full px-6 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-secondary focus:bg-white focus:outline-none transition-all duration-300 font-bold text-primary placeholder:text-gray-400 shadow-sm"
                     />
@@ -62,6 +81,8 @@ const Contact = () => {
                     <input
                       required
                       type="email"
+                      value={form.email}
+                      onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
                       placeholder="your@email.com"
                       className="w-full px-6 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-secondary focus:bg-white focus:outline-none transition-all duration-300 font-bold text-primary placeholder:text-gray-400 shadow-sm"
                     />
@@ -73,6 +94,8 @@ const Contact = () => {
                   <textarea
                     required
                     rows="5"
+                    value={form.message}
+                    onChange={(e) => setForm((prev) => ({ ...prev, message: e.target.value }))}
                     placeholder="How can we help you?"
                     className="w-full px-6 py-4 bg-gray-50 border-2 border-gray-200 rounded-2xl focus:border-secondary focus:bg-white focus:outline-none transition-all duration-300 font-bold text-primary placeholder:text-gray-400 resize-none shadow-sm"
                   ></textarea>

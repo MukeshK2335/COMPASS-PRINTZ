@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -39,6 +39,16 @@ const ProtectedAdminRoute = ({ children, isAdmin, loading }) => {
     return <Navigate to="/" replace />;
   }
   return children;
+};
+
+const ScrollToTop = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.key]);
+
+  return null;
 };
 
 function App() {
@@ -100,6 +110,7 @@ function App() {
 
   return (
     <Router basename={import.meta.env.BASE_URL}>
+      <ScrollToTop />
       <div className="flex flex-col min-h-screen">
         <Routes>
           <Route

@@ -1,19 +1,23 @@
 import { Link } from 'react-router-dom';
 import { Printer, FileText, CheckCircle, Clock, Zap, MapPin, Phone, Mail, Instagram, Twitter, Facebook, ArrowRight } from 'lucide-react';
 import printingMachine from '../assets/Printing Machine.png';
+import architectureImg from '../assets/images/architecture.jpg';
+import flyersImg from '../assets/images/flyers.jpg';
+import postersImg from '../assets/images/posters.jpg';
+import letterheadsImg from '../assets/images/letterheads.jpg';
 
 const Home = () => {
   const services = [
-    { title: 'A4 Printing', price: '₹2', type: 'Color & B/W', description: 'Standard document and office printing.' },
-    { title: 'A3 Printing', price: '₹5', type: 'Color & B/W', description: 'Large posters and presentation materials.' },
-    { title: 'A2 Printing', price: '₹10', type: 'Large Format', description: 'Exhibition posters and large-scale prints.' },
+    { title: 'Large-Format Printing', sizes: 'A3 – A0', examples: 'Ex. Architecture sheets, Large posters' },
+    { title: 'Large-Format Scanning', sizes: 'A3 – A0', examples: 'Ex. Large blueprint scan' },
+    { title: 'Normal', sizes: 'A4', examples: 'Print / Scan' },
   ];
 
   const portfolio = [
-    { name: 'Architecture Sheets', category: 'Engineering', image: 'https://coresg-normal.trae.ai/api/ide/v1/text_to_image?prompt=Rolled%20architectural%20blueprints%20and%20technical%20drawing%20sheets%20spread%20on%20a%20dark%20desk%2C%20drafting%20tools%2C%20blue%20floor%20plans%2C%20professional%20studio%20photography%2C%20moody%20dark%20background%2C%20top%20down%20view&image_size=portrait_4_3' },
-    { name: 'Flyers', category: 'Promotional', image: 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&q=80&w=800' },
-    { name: 'Posters', category: 'Events', image: 'https://images.unsplash.com/photo-1541185933-ef5d8ed016c2?auto=format&fit=crop&q=80&w=800' },
-    { name: 'Letterheads', category: 'Corporate', image: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?auto=format&fit=crop&q=80&w=800' },
+    { name: 'Architecture Sheets', category: 'Engineering', image: architectureImg },
+    { name: 'Flyers', category: 'Promotional', image: flyersImg },
+    { name: 'Posters', category: 'Events', image: postersImg },
+    { name: 'Letterheads', category: 'Corporate', image: letterheadsImg },
   ];
 
   return (
@@ -106,10 +110,9 @@ const Home = () => {
                   <Printer className="w-10 h-10" />
                 </div>
                 <h3 className="text-3xl font-black mb-4 text-white group-hover:text-primary transition-colors">{service.title}</h3>
-                <p className="text-gray-400 text-lg mb-8 group-hover:text-primary/80 transition-colors">{service.description}</p>
+                <p className="text-gray-400 text-lg mb-8 group-hover:text-primary/80 transition-colors">{service.examples}</p>
                 <div className="flex items-center justify-between pt-8 border-t border-white/10 group-hover:border-primary/10">
-                  <span className="text-sm font-black text-secondary group-hover:text-primary uppercase tracking-widest">{service.type}</span>
-                  <span className="text-2xl font-black text-white group-hover:text-primary">Starts {service.price}</span>
+                  <span className="text-sm font-black text-secondary group-hover:text-primary uppercase tracking-widest">{service.sizes}</span>
                 </div>
               </div>
             ))}
